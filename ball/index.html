@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#f2f6fc">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>九龙吐珠</title>
+  <title>小球</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='27' fill='%233b82f6'/%3E%3Ccircle cx='23' cy='21' r='8' fill='%23ffffff' opacity='.55'/%3E%3C/svg%3E">
   <style>
 :root {
@@ -1662,7 +1662,15 @@ body.no-animations *::after {
   .level-btn:hover { transform: none; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06); }
 }
 
-/* 反馈条位置由 JS 按棋盘实际空隙动态决定，不写死像素，避免窄屏压住棋盘 */
+/* 竖屏：反馈条挪到标题栏与棋盘之间的空白区，不再压住「提示/暂停/重开」 */
+@media (max-width: 640px) and (orientation: portrait) {
+  .toast {
+    top: calc(env(safe-area-inset-top) + 58px);
+    max-width: 72vw;
+    font-size: 12px;
+    padding: 5px 12px;
+  }
+}
 
 /* 矮横屏：棋盘在左、侧栏在右，侧栏有空间，教学提示必须保留 */
 @media (max-height: 460px) and (orientation: landscape) {
@@ -1702,7 +1710,7 @@ body.no-animations *::after {
           <i class="mini-ball G"></i>
           <i class="mini-ball Y"></i>
         </div>
-        <h1 class="game-title">九龙吐珠</h1>
+        <h1 class="game-title">小球</h1>
         <p class="subtitle">观察 · 创造 · 消除</p>
         <div class="home-actions">
           <button id="btnStart" class="btn btn-primary btn-lg" type="button">开始游戏</button>
@@ -1882,7 +1890,7 @@ body.no-animations *::after {
   <script>
 /* ===== levels.js ===== */
 /*
- * 《九龙吐珠》关卡数据（全 50 关）
+ * 《小球》关卡数据（全 50 关）
  * 坐标：行、列均从 1 开始，左上角为 (1,1)。
  * 字符：R/B/G/Y 小球，"." 有效空格，"#" 不存在的格子。
  * 本文件只包含数据，所有关卡由同一套引擎读取。
@@ -4128,7 +4136,7 @@ body.no-animations *::after {
 
 /* ===== engine.js ===== */
 /*
- * 《九龙吐珠》核心引擎
+ * 《小球》核心引擎
  * 只负责规则与状态，不依赖 DOM。所有坐标在引擎内部从 0 开始。
  */
 (function (root) {
@@ -4568,7 +4576,7 @@ body.no-animations *::after {
   'use strict';
 
   /*
-   * 九龙吐珠音效引擎：用 Web Audio API 实时合成，不依赖任何音频文件。
+   * 小球音效引擎：用 Web Audio API 实时合成，不依赖任何音频文件。
    * 设计要点：
    * - 每次发声创建独立的振荡器/GainNode，多个音效可同时叠加，互不打断。
    * - 所有声音汇入 master → DynamicsCompressor → destination，叠加时自动压限防爆音。
@@ -6529,42 +6537,9 @@ body.no-animations *::after {
     );
   }
 
-  /* 按当前布局把反馈条放到棋盘之外的空隙，避免固定像素在窄屏压住格子 */
-  function positionToast() {
-    var toast = els.toast;
-    if (!toast) return;
-    var board = document.getElementById('board');
-    var header = document.querySelector('.game-header');
-    var strip = document.querySelector('.ball-strip');
-    if (!board || !header) return;
-    var br = board.getBoundingClientRect();
-    var hr = header.getBoundingClientRect();
-    var sr = strip ? strip.getBoundingClientRect() : null;
-    var vh = window.innerHeight || document.documentElement.clientHeight;
-
-    /* 优先：标题栏与棋盘之间的空隙 */
-    var top = hr.bottom + 6;
-    var limit = br.top - 6;
-    if (limit - top >= 30) {
-      toast.style.top = Math.round(top) + 'px';
-      toast.style.bottom = 'auto';
-      return;
-    }
-    /* 空隙不足：移到球条下方（窄屏预览常见） */
-    if (sr && vh - sr.bottom >= 44) {
-      toast.style.top = 'auto';
-      toast.style.bottom = Math.round(Math.min(24, Math.max(10, vh - sr.bottom - 12))) + 'px';
-      return;
-    }
-    /* 兜底：顶部中央 */
-    toast.style.top = '9px';
-    toast.style.bottom = 'auto';
-  }
-
   function showToast(message, duration) {
     if (!els.toast) return;
     els.toast.textContent = message;
-    positionToast();
     els.toast.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () {
@@ -6611,7 +6586,6 @@ body.no-animations *::after {
     els.board.style.gap = gap + 'px';
     els.board.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
     els.board.style.gridTemplateRows = 'repeat(' + rows + ', 1fr)';
-    if (els.toast && els.toast.classList.contains('show')) positionToast();
   }
 
   function init() {

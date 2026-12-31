@@ -4,107 +4,190 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>关一鸣 · 游戏原型 Demo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23121418'/%3E%3Ccircle cx='12' cy='12' r='4' fill='%23d9e04b'/%3E%3C/svg%3E">
 <style>
   :root{
-    --bg:#0f1115; --panel:#171a21; --line:#262b35; --text:#e7eaf0; --dim:#9aa4b2;
-    --accent:#4ec9a0;
+    --bg:#0a0b0d;
+    --ink:#f2f4f7;
+    --dim:#8b93a1;
+    --faint:#5d6472;
+    --line:rgba(255,255,255,.09);
+    --a1:#e3a05a; --a2:#5fc2a0; --a3:#7f9cf5; --a4:#c78bda;
   }
   *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
   body{
-    margin:0; background:var(--bg); color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-    line-height:1.6;
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.65;
   }
-  .wrap{max-width:1080px;margin:0 auto;padding:56px 20px 72px}
-  header{margin-bottom:44px}
-  h1{font-size:30px;font-weight:650;letter-spacing:.5px;margin:0 0 10px}
-  h1 .dot{color:var(--accent)}
-  .lede{color:var(--dim);font-size:15px;max-width:660px;margin:0}
-  .lede strong{color:var(--text);font-weight:600}
-  .meta{margin-top:16px;font-size:13px;color:var(--dim)}
-  .meta span{margin-right:18px;white-space:nowrap}
-  h2{font-size:13px;letter-spacing:2px;color:var(--dim);font-weight:600;margin:44px 0 16px;text-transform:uppercase}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-  a.card{
-    display:block;text-decoration:none;color:inherit;background:var(--panel);
-    border:1px solid var(--line);border-radius:10px;padding:18px 18px 16px;
-    transition:border-color .15s ease, transform .15s ease;
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(620px 420px at 12% -8%, rgba(227,160,90,.13), transparent 70%),
+      radial-gradient(720px 480px at 92% 4%, rgba(127,156,245,.12), transparent 72%),
+      radial-gradient(560px 400px at 50% 110%, rgba(95,194,160,.09), transparent 70%);
   }
-  a.card:hover{border-color:var(--accent);transform:translateY(-2px)}
-  .card-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-  .name{font-size:16px;font-weight:600}
-  .type{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:1px 8px;white-space:nowrap}
-  .desc{font-size:13.5px;color:#c3cad6;margin:10px 0 12px}
-  .stats{font-size:12px;color:var(--dim);display:flex;flex-wrap:wrap;gap:6px 14px}
-  .stats i{color:var(--accent);font-style:normal}
-  footer{margin-top:52px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim)}
-  footer a{color:var(--accent);text-decoration:none}
-  @media (max-width:520px){ .wrap{padding:36px 16px 56px} h1{font-size:24px} }
+  .wrap{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:0 22px 80px}
+
+  /* ---------- nav ---------- */
+  nav{display:flex;justify-content:space-between;align-items:center;padding:26px 0;font-size:12.5px;letter-spacing:.04em}
+  .brand{display:flex;align-items:center;gap:9px;color:var(--dim)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--a2);box-shadow:0 0 12px rgba(95,194,160,.8)}
+  nav .links a{color:var(--faint);text-decoration:none;margin-left:20px;transition:color .18s}
+  nav .links a:hover{color:var(--ink)}
+
+  /* ---------- hero ---------- */
+  header{padding:56px 0 44px}
+  .eyebrow{
+    font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--faint);
+    display:flex;align-items:center;gap:12px;margin-bottom:22px;
+  }
+  .eyebrow::after{content:"";flex:1;height:1px;background:var(--line)}
+  h1{
+    font-size:clamp(38px,6.2vw,62px);line-height:1.05;letter-spacing:-.02em;
+    font-weight:640;margin:0 0 20px;
+  }
+  h1 em{font-style:normal;color:var(--dim)}
+  .lede{max-width:640px;font-size:15.5px;color:#b9c0cc;margin:0}
+  .lede b{color:var(--ink);font-weight:600}
+
+  .stats{display:flex;gap:38px;flex-wrap:wrap;margin-top:36px;padding-top:26px;border-top:1px solid var(--line)}
+  .stat .n{font-size:26px;font-weight:620;letter-spacing:-.01em}
+  .stat .l{font-size:11.5px;color:var(--faint);letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+
+  /* ---------- list ---------- */
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 6px}
+  .section-head h2{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint);font-weight:600;margin:0}
+  .section-head span{font-size:11.5px;color:var(--faint)}
+
+  a.item{
+    --ac:var(--a1);
+    display:grid;grid-template-columns:52px 1fr auto;gap:20px;align-items:center;
+    padding:26px 18px 26px 14px;border-top:1px solid var(--line);
+    text-decoration:none;color:inherit;position:relative;
+    transition:background .2s ease, padding-left .2s ease;
+  }
+  a.item:last-of-type{border-bottom:1px solid var(--line)}
+  a.item::before{
+    content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+    width:2px;height:0;background:var(--ac);border-radius:2px;transition:height .22s ease;
+  }
+  a.item:hover{background:rgba(255,255,255,.028);padding-left:20px}
+  a.item:hover::before{height:62%}
+  .num{font-size:12px;color:var(--faint);letter-spacing:.1em;font-variant-numeric:tabular-nums;padding-top:5px}
+  .item h3{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0 0 6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .tag{
+    font-size:10.5px;color:var(--ac);border:1px solid color-mix(in srgb,var(--ac) 40%,transparent);
+    border-radius:999px;padding:1px 8px;letter-spacing:.04em;font-weight:500;white-space:nowrap;
+  }
+  .pitch{font-size:13.8px;color:#a6aebb;margin:0 0 10px}
+  .facts{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--faint)}
+  .facts b{color:var(--dim);font-weight:600}
+  .go{
+    width:38px;height:38px;border-radius:50%;border:1px solid var(--line);
+    display:grid;place-items:center;color:var(--dim);font-size:15px;
+    transition:all .2s ease;
+  }
+  a.item:hover .go{background:var(--ac);border-color:var(--ac);color:#0a0b0d;transform:translateX(3px)}
+
+  /* ---------- aside / footer ---------- */
+  .note{
+    margin-top:34px;padding:20px 22px;border:1px solid var(--line);border-radius:12px;
+    background:rgba(255,255,255,.018);font-size:13px;color:#9aa3b1;
+  }
+  .note b{color:var(--ink);font-weight:600}
+  footer{margin-top:52px;padding-top:22px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--faint)}
+  footer a{color:var(--dim);text-decoration:none}
+  footer a:hover{color:var(--ink)}
+
+  @media (max-width:600px){
+    header{padding:36px 0 30px}
+    a.item{grid-template-columns:1fr auto;gap:14px;padding:22px 6px}
+    .num{grid-column:1/-1;padding:0}
+    .stats{gap:22px}
+    nav .links a{margin-left:14px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
+
+  <nav>
+    <div class="brand"><span class="dot"></span> 关一鸣 · 原型作品</div>
+    <div class="links">
+      <a href="#works">作品</a>
+      <a href="mailto:gym1212121212@bjfu.edu.cn">联系</a>
+    </div>
+  </nav>
+
   <header>
-    <h1>关一鸣<span class="dot">.</span> 游戏原型 Demo</h1>
-    <p class="lede">八款可直接在浏览器里玩的原型，累计 <strong>200+ 关</strong>。规则和关卡参数由我定，AI 编程助手负责把参数落成可运行的单文件版本；每一款的难度都用求解器、自动化测试或模拟玩家跑出来，而不是靠手感调。</p>
-    <div class="meta">
-      <span>北京林业大学 · 地理信息科学</span>
-      <span>gym1212121212@bjfu.edu.cn</span>
+    <div class="eyebrow">Demo Index / 2026</div>
+    <h1>四款能直接玩的原型<em>，</em><br>规则和难度都算过一遍</h1>
+    <p class="lede">规则、关卡参数与难度曲线由我设计，实现交给 AI 编程助手；每一款的通关难度都用<b>求解器、自动化测试或模拟玩家</b>算出来，而不是凭手感调。点开即玩，无需安装。</p>
+
+    <div class="stats">
+      <div class="stat"><div class="n">4</div><div class="l">款原型</div></div>
+      <div class="stat"><div class="n">212</div><div class="l">个关卡</div></div>
+      <div class="stat"><div class="n">678</div><div class="l">项冒烟测试</div></div>
+      <div class="stat"><div class="n">0</div><div class="l">需要安装的依赖</div></div>
     </div>
   </header>
 
-  <h2>核心原型</h2>
-  <div class="grid">
-    <a class="card" href="catfish/">
-      <div class="card-top"><span class="name">猫口夺鱼</span><span class="type">对峙节奏</span></div>
-      <p class="desc">读对手前摇，在抢和挡之间做选择，抢错就要挨罚。</p>
-      <div class="stats"><span><i>50</i> 关 · 9 章</span><span><i>678</i> 项冒烟测试</span><span><i>三角</i> 克制</span></div>
-    </a>
-    <a class="card" href="clean/">
-      <div class="card-top"><span class="name">CLEAN 拖地大师</span><span class="type">回合解谜</span></div>
-      <p class="desc">走遍棋盘拖净格子，走错只能原路退回，步数就是预算。</p>
-      <div class="stats"><span><i>56</i> 关 · 11 章</span><span><i>6</i> 机制分层</span><span>求解器反算 par</span></div>
-    </a>
-    <a class="card" href="omgcat/">
-      <div class="card-top"><span class="name">OMG Cat</span><span class="type">回合追击</span></div>
-      <p class="desc">老鼠先走一格，猫随后追，在被堵死之前钻回洞里。</p>
-      <div class="stats"><span><i>56</i> 关 · 5 章</span><span>par 总计 874</span><span>逐关机器验证</span></div>
-    </a>
-    <a class="card" href="match3/">
-      <div class="card-top"><span class="name">九龙吐珠</span><span class="type">四邻相连三消</span></div>
-      <p class="desc">往空位放球凑同色三连，四连五连产特殊球与炸弹。</p>
-      <div class="stats"><span><i>50</i> 关 · 5 章</span><span>7 步教学</span><span>双路线容错</span></div>
-    </a>
+  <div class="section-head" id="works">
+    <h2>核心作品</h2>
+    <span>箭头进入试玩</span>
   </div>
 
-  <h2>机制小品</h2>
-  <div class="grid">
-    <a class="card" href="stack/">
-      <div class="card-top"><span class="name">宠物叠叠乐 2D</span><span class="type">物理堆叠</span></div>
-      <p class="desc">瞄准落下宠物堆到目标层数，塔倒即输；稳、脆、野三种性格。</p>
-      <div class="stats"><span><i>5</i> 关</span><span>机器人 40 次/关</span><span>0 / ±4 / ±8 / ±12px 手抖</span></div>
-    </a>
-    <a class="card" href="online/">
-      <div class="card-top"><span class="name">一线 OneLine</span><span class="type">箭头连锁消除</span></div>
-      <p class="desc">点箭头直线飞出，同向成链接力；逆序构造保证数学可解。</p>
-      <div class="stats"><span>演示版 <i>3</i> 关</span><span>求解器验证最少步数</span></div>
-    </a>
-    <a class="card" href="boyu/">
-      <div class="card-top"><span class="name">拨鱼解链</span><span class="type">连线消除</span></div>
-      <p class="desc">长链用拨、散鱼用网，在步数限制内解开整盘。</p>
-      <div class="stats"><span><i>50</i> 关 · 150 星</span><span>第 1 关最优 2 步</span></div>
-    </a>
-    <a class="card" href="els/">
-      <div class="card-top"><span class="name">els 反向俄罗斯方块</span><span class="type">铺块解谜</span></div>
-      <p class="desc">七种方块铺满棋盘，用最少的块数覆盖全部目标。</p>
-      <div class="stats"><span><i>3</i> 关</span><span>含提示 / 旋转 / 撤销</span></div>
-    </a>
+  <a class="item" href="catfish/" style="--ac:var(--a1)">
+    <div class="num">01</div>
+    <div>
+      <h3>猫口夺鱼 <span class="tag">对峙节奏</span></h3>
+      <p class="pitch">读对手的前摇，在“抢”和“挡”之间做选择，抢错就要挨罚——把紧张感拆成了三条规则。</p>
+      <div class="facts"><span><b>50</b> 关 · 9 章</span><span><b>678</b> 项冒烟测试</span><span>三角克制</span><span>逐关难度审查</span></div>
+    </div>
+    <div class="go">→</div>
+  </a>
+
+  <a class="item" href="clean/" style="--ac:var(--a2)">
+    <div class="num">02</div>
+    <div>
+      <h3>CLEAN 拖地大师 <span class="tag">回合解谜</span></h3>
+      <p class="pitch">走遍棋盘拖净格子，走错只能原路退回；步数就是预算，惩罚只针对浪费、不针对犹豫。</p>
+      <div class="facts"><span><b>56</b> 关 · 11 章</span><span><b>6</b> 机制分层</span><span>求解器反算 par</span><span>par−1 已验无解</span></div>
+    </div>
+    <div class="go">→</div>
+  </a>
+
+  <a class="item" href="omgcat/" style="--ac:var(--a3)">
+    <div class="num">03</div>
+    <div>
+      <h3>OMG Cat <span class="tag">回合追击</span></h3>
+      <p class="pitch">老鼠先走一格，猫随后追；在猫堵死洞口之前钻回去。全信息设计，所以每一关都能机器验证。</p>
+      <div class="facts"><span><b>56</b> 关 · 5 章</span><span>par 总计 <b>874</b></span><span>求解器逐关验解</span><span>猫步可预览</span></div>
+    </div>
+    <div class="go">→</div>
+  </a>
+
+  <a class="item" href="ball/" style="--ac:var(--a4)">
+    <div class="num">04</div>
+    <div>
+      <h3>小球 <span class="tag">四邻相连三消</span></h3>
+      <p class="pitch">往空位放球凑同色三连，四连五连产特殊球与炸弹；七步教学拆规则，双路线容错降低开局挫败。</p>
+      <div class="facts"><span><b>50</b> 关 · 5 章</span><span>7 步教学</span><span>四类特殊效果</span></div>
+    </div>
+    <div class="go">→</div>
+  </a>
+
+  <div class="note">
+    <b>另有桌面项目：台风哨</b>（C# + ArcGIS Engine，内置大模型问答、提示词拼装与断网兜底）——需本地环境运行，在线不放 Demo，演示走视频。
   </div>
 
   <footer>
-    全部为个人项目原型，用 AI 编程助手协作完成，规则与关卡由我设计。<br>
-    另一个项目 <strong>台风哨</strong>（C# + ArcGIS Engine，内置大模型问答与断网兜底）为桌面程序，需要本地环境，演示见视频。
+    <div>北京林业大学 · 地理信息科学 · 2028 届</div>
+    <div><a href="mailto:gym1212121212@bjfu.edu.cn">gym1212121212@bjfu.edu.cn</a></div>
   </footer>
+
 </div>
 </body>
 </html>
