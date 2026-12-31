@@ -1,0 +1,4603 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3e7d3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
+<title>OMG Cat · 58 关（单文件版）</title>
+<style>
+  :root{
+    --bg:#f3e7d3;
+    --ink:#3a2b22;
+    --muted:#8a7664;
+    --board1:#f8efdf;
+    --board2:#f0e1ca;
+    --accent:#e07a5f;
+    --accent2:#c95c3f;
+    --wood:#b97a4c;
+    --wood-d:#8a5227;
+    --gold:#d4a017;
+    --bad:#c0453a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    min-height:100vh;
+    min-height:100dvh;
+    display:flex;
+    /* 居中：内容比屏幕矮时垂直居中；比屏幕高时（横屏 / 小屏 + 地址栏）
+       改从顶部排，否则 flex 居中会把顶部推到屏幕外且滚不回去 */
+    align-items:flex-start;
+    justify-content:center;
+    padding:18px 18px calc(18px + env(safe-area-inset-bottom));
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1000px 700px at 50% -10%, #fffaf0 0%, rgba(255,250,240,0) 60%),
+      radial-gradient(900px 600px at 90% 110%, #e9d2b2 0%, rgba(233,210,178,0) 55%),
+      var(--bg);
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+    overscroll-behavior:none;
+    touch-action:manipulation;
+  }
+  .app{width:min(94vw, 540px, 60vh); display:flex; flex-direction:column; gap:10px; margin:auto 0}
+  /* .side 是右侧信息栏的容器（桌面端用）。手机上把它拍平，
+     再用 order 复原原来的阅读顺序：标题 → 提示 → 棋盘 → 状态 → 按钮。
+     注意 .top 等的父级是 .side，所以这里不能用 .app > .top。 */
+  .side{display:contents}
+  .top{order:1}
+  .tip{order:2}
+  .app > .frame{order:3}
+  .hintline{order:4}
+  .deadBanner{order:5}
+  .kbdHelp{order:6}
+  .app > .controls{order:7}
+  .top{display:flex; align-items:flex-end; justify-content:space-between; gap:12px; padding:0 2px}
+  .brand{font-size:24px; font-weight:800; letter-spacing:-.02em; line-height:1}
+  .level{text-align:right; font-size:11px; color:var(--muted); line-height:1.35}
+  .level b{display:block; font-size:14px; color:var(--ink); font-weight:700}
+  .levelBtn{
+    appearance:none; background:none; border:0; padding:0; margin:0;
+    font:inherit; color:inherit; cursor:pointer; border-radius:7px;
+  }
+  .levelBtn:hover .pick{color:var(--accent2)}
+  .levelBtn:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+  .pick{display:block; margin-top:3px; font-size:10px; font-style:normal; color:var(--muted); letter-spacing:.03em}
+  .picker{
+    position:fixed; top:0; right:0; bottom:0; left:0; z-index:60;
+    inset:0;
+    display:flex; align-items:center; justify-content:center;
+    padding:18px;
+    background:rgba(45,28,16,.34);
+    backdrop-filter:blur(5px);
+    -webkit-backdrop-filter:blur(5px);
+  }
+  .picker.hidden{display:none}
+  .pickerCard{
+    width:min(92vw, 430px);
+    max-height:86vh; overflow:auto;
+    background:#fffaf1;
+    border-radius:22px;
+    padding:18px 16px 16px;
+    box-shadow:0 30px 60px -20px rgba(60,30,10,.5), inset 0 1px 0 #fff;
+    animation:cardin .22s ease-out;
+  }
+  .pickerHead{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:4px}
+  .pickerHead h2{margin:0; font-size:19px; letter-spacing:-.01em}
+  .pickerHead p{margin:3px 0 0; font-size:11px; line-height:1.5; color:var(--muted)}
+  .pickerClose{
+    appearance:none; border:1px solid rgba(120,80,45,.2);
+    background:rgba(255,255,255,.65); color:var(--muted);
+    width:30px; height:30px; border-radius:50%;
+    font:inherit; font-size:14px; line-height:1; cursor:pointer; flex:none;
+  }
+  .pickerClose:hover{background:#fff; color:var(--ink)}
+  .group{margin-top:13px}
+  .group h3{margin:0 0 6px; font-size:10.5px; font-weight:800; letter-spacing:.08em; color:var(--muted)}
+  .grid{display:grid; grid-template-columns:repeat(5, 1fr); gap:6px}
+  .chip{
+    appearance:none; border:1px solid rgba(120,80,45,.18);
+    background:rgba(255,255,255,.62); color:var(--ink);
+    border-radius:11px; padding:7px 4px 6px; cursor:pointer;
+    font:inherit; text-align:center; min-width:0;
+    transition:transform .08s ease, background .15s ease, border-color .15s ease;
+  }
+  .chip:hover{background:#fff; border-color:rgba(224,122,95,.5)}
+  .chip:active{transform:translateY(1px)}
+  .chip:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+  .chip b{display:block; font-size:14px; line-height:1.1}
+  .chip span{
+    display:block; margin-top:2px; font-size:9px; color:var(--muted);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .chip i{
+    display:block; min-height:9px; margin-top:1px;
+    font-style:normal; font-size:8px; letter-spacing:.05em; color:var(--gold);
+  }
+  .chip .diffLine{font-style:normal; font-size:7.5px; letter-spacing:1px; color:#c9973b; line-height:1.2; display:block; min-height:9px}
+  .chip.current .diffLine{color:#fff3bd}
+  .quitBtn{flex:none; font-size:11px; padding:5px 10px; border-radius:8px; background:rgba(255,255,255,.7); border-color:rgba(120,80,45,.25); color:var(--muted)}
+  .chip.current{background:var(--accent); border-color:var(--accent2); color:#fff}
+  .chip.current span{color:rgba(255,255,255,.82)}
+  .chip.current i{color:#fff3bd}
+  .pickerFoot{
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    margin-top:14px; padding-top:11px;
+    border-top:1px solid rgba(140,100,60,.14);
+    font-size:11px; color:var(--muted);
+  }
+  .pickerReset{
+    appearance:none; border:0; background:none; padding:2px 0;
+    font:inherit; font-size:11px; color:var(--muted);
+    text-decoration:underline; text-underline-offset:2px; cursor:pointer;
+  }
+  .pickerReset:hover{color:var(--bad)}
+  .tutorial{z-index:70}
+  .tutCard{padding-bottom:16px}
+  .tutBody{margin:4px 0 2px; font-size:12.5px; line-height:1.65; color:#5e4a3a}
+  .tutBody p{margin:0 0 8px}
+  .tutBody p:last-child{margin-bottom:0}
+  .tutLead{font-size:10.5px; font-weight:800; letter-spacing:.08em; color:var(--muted); text-transform:uppercase}
+  .tip{
+    font-size:12px; line-height:1.5; color:#6f5a48;
+    background:rgba(255,255,255,.5);
+    border:1px solid rgba(140,100,60,.16);
+    border-radius:11px; padding:7px 11px;
+    min-height:34px; display:flex; align-items:center;
+  }
+  .tip[data-tut="1"]{cursor:pointer}
+  .tip[data-tut="1"]::after{
+    content:'?'; margin-left:auto; flex:none;
+    width:18px; height:18px; margin-left:8px;
+    border:1px solid rgba(140,100,60,.28); border-radius:50%;
+    font-size:11px; font-weight:800; line-height:16px; text-align:center;
+    color:var(--muted);
+  }
+  /* 普通关（无教学）：顶部提示整体隐藏——只有新机制教学关才显示
+     （用户要求：顶部提示语只能描述新东西，别的都删掉） */
+  .tip.collapsed{display:none}
+  /* 猫走位残影：猫离开的格子留一枚快速淡出的猫脸，替代走位箭头 */
+  .catTrail{
+    position:absolute; left:0; top:0; width:100%; height:100%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:clamp(18px,5.4vmin,30px); pointer-events:none; z-index:2;
+    opacity:.55; filter:grayscale(.5) blur(.4px);
+    animation:catTrailOut .62s ease-out forwards;
+  }
+  @keyframes catTrailOut{
+    0%{opacity:.62; transform:scale(1)}
+    100%{opacity:0; transform:scale(.82)}
+  }
+  /* 猫的动向一律用「影子」表达，不再用箭头（玩家要求：只有老鼠有箭头）。
+     影子 = 猫下一回合会站到的格子，半透明 + 缓慢呼吸，一眼看出它要去哪。 */
+  .piece.ghost.previewGhost{
+    animation:ghostBreathe 1.9s ease-in-out infinite;
+  }
+  @keyframes ghostBreathe{
+    0%,100%{opacity:.22; transform:scale(.94)}
+    50%{opacity:.42; transform:scale(1.02)}
+  }
+  /* 悬停影子：玩家正指着某格时，猫的落点影子要更实、更快呼吸，
+     和开局预告的慢呼吸区分开——一眼看出「这一步之后猫会站到这」。 */
+  .piece.ghost.hoverGhost{
+    opacity:.5;
+    animation:ghostHover .9s ease-in-out infinite;
+  }
+  @keyframes ghostHover{
+    0%,100%{opacity:.34; transform:scale(.96)}
+    50%{opacity:.58; transform:scale(1.06)}
+  }
+  /* 连走路径线：点远处格子后画出的金色路线（含拐角箭头） */
+  .pathDots{
+    position:absolute; z-index:7; pointer-events:none;
+    width:14%; height:14%;
+    border-radius:50%;
+    background:radial-gradient(circle, var(--gold) 0 44%, rgba(212,160,23,.32) 46% 78%, rgba(212,160,23,0) 80%);
+    transform:translate(-50%,-50%);
+    animation:pathPulse 1.1s ease-in-out infinite;
+  }
+  .pathDots.head{
+    background:radial-gradient(circle, #ffd86b 0 50%, rgba(255,216,107,.4) 52% 84%, rgba(255,216,107,0) 86%);
+    width:20%; height:20%;
+  }
+  @keyframes pathPulse{50%{transform:translate(-50%,-50%) scale(.78)}}
+  .pathLine{position:absolute; z-index:7; pointer-events:none; background:linear-gradient(90deg, rgba(212,160,23,0), rgba(212,160,23,.55) 18%, rgba(212,160,23,.55) 82%, rgba(212,160,23,0)); height:7%; transform-origin:0 50%}
+  /* L1 老鼠引导金箭头：常驻脉冲（不自动消失，走对路了才撤） */
+  .mouseArrow{
+    position:absolute; z-index:8; pointer-events:none;
+    font-size:clamp(18px, 5.5vmin, 30px); font-weight:900; line-height:1;
+    color:var(--gold); text-shadow:0 1px 0 #fff, 0 2px 6px rgba(120,70,10,.35);
+    transform:translate(-50%,-50%) rotate(var(--rot,0deg));
+    animation:mouseGuide 1.5s ease-in-out infinite;
+    animation-delay:var(--dl,0s);
+  }
+  @keyframes mouseGuide{
+    0%,100%{opacity:.42; transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(.86)}
+    50%{opacity:1; transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(1.08)}
+  }
+  /* 连走确认弹窗 */
+  .pathConfirm{z-index:75}
+  .pathConfirm .tutBody{font-size:13px}
+  .pathConfirm .tutBody b{color:var(--accent2)}
+  .frame{
+    padding:10px;
+    border-radius:22px;
+    background:linear-gradient(155deg, #c9895a, var(--wood) 45%, var(--wood-d));
+    box-shadow:
+      0 22px 42px -20px rgba(85,45,15,.6),
+      inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  .board{
+    position:relative;
+    /* 按关卡真实宽高比（JS 写入 --board-ratio，默认 1 = 正方形）。
+       写死 1 会把 6x5 / 8x7 / 5x7 这类关卡的格子拉成长方形。 */
+    aspect-ratio:var(--board-ratio, 1);
+    max-width:100%;
+    border-radius:12px;
+    overflow:hidden;
+    display:grid;
+    background:var(--board1);
+    box-shadow:inset 0 0 0 2px rgba(90,50,20,.32);
+    touch-action:none;
+  }
+  /* 老浏览器（iOS 14- / 旧安卓 WebView）不支持 aspect-ratio：
+     用容器查询能力探测（@supports），不支持时用 padding 撑出正方形 */
+  @supports not (aspect-ratio: 1 / 1) {
+    .board-wrap{position:relative}
+    .board-wrap::before{content:''; display:block; padding-top:100%}
+    .board{position:absolute; inset:0}
+  }
+  /* 棋盘外框：让「宽扁关（8x7）」和「高窄关（5x7）」都不溢出。
+     关键在于不能直接给 .board 加 max-height —— aspect-ratio 在宽高都被定死时失效，
+     格子又会变形。正确做法是限制「宽度」：宽度上限 = 可用高度 × 宽高比，
+     这样由 aspect-ratio 反推出的高度自然不超过可用高度。 */
+  .board-wrap{width:100%; display:flex; justify-content:center}
+  .board{
+    width:100%;
+    max-width:calc(78vh * var(--board-ratio, 1));
+  }
+  .cell{
+    position:relative; background:var(--board1);
+    display:flex; align-items:center; justify-content:center; cursor:default;
+    /* 尺寸容器：让棋子按「格子」而不是「视口」缩放，非正方格子也不会把 emoji 撑变型 */
+    container-type:size;
+  }
+  .cell.alt{background:var(--board2)}
+  .cell::after{content:""; position:absolute; inset:0; box-shadow:inset 0 0 0 1px rgba(120,85,50,.07); pointer-events:none}
+  /* 转接门：成对的发光旋涡格（同 id 同色相） */
+  .cell.portal{position:relative}
+  .cell.portal::before{content:''; position:absolute; inset:12%; border-radius:50%;
+    background:conic-gradient(from 0deg, var(--accent), #7ec8ff, var(--accent2), #7ec8ff, var(--accent));
+    opacity:.8; animation:portalSpin 3.2s linear infinite}
+  .cell.portal::after{content:'✦'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:15px; color:#fff; text-shadow:0 0 6px #7ec8ff; z-index:1}
+  .cell.portal[data-portal-id="1"]::before{background:conic-gradient(from 90deg, #ff9a62, #ffd86b, #ff9a62, #ffd86b, #ff9a62)}
+  .cell.portal[data-portal-id="2"]::before{background:conic-gradient(from 180deg, #7dffcf, #6bd5ff, #7dffcf, #6bd5ff, #7dffcf)}
+  @keyframes portalSpin{to{transform:rotate(360deg)}}
+  .cell.portal:hover::after{content:'⚡'; font-size:18px}
+  .cell.hole{
+    background-image:
+      radial-gradient(ellipse 40% 31% at 50% 62%, #0e0a07 0 56%, #2a1c12 58% 77%, rgba(120,80,44,.72) 78% 91%, rgba(120,80,44,0) 92%),
+      radial-gradient(ellipse 50% 40% at 50% 60%, rgba(60,35,15,.22), rgba(60,35,15,0) 70%);
+  }
+  .mark,.ring,.piece{position:absolute; pointer-events:none}
+  .mark{
+    left:50%; top:50%; transform:translate(-50%,-50%);
+    z-index:2; display:block;
+  }
+  .mark.legal{
+    width:20%; aspect-ratio:1; border-radius:50%;
+    background:rgba(70,110,75,.22);
+    box-shadow:0 0 0 1px rgba(70,110,75,.1);
+  }
+  .mark.risky{
+    width:36%; aspect-ratio:1; border-radius:50%;
+    border:2px solid rgba(192,69,58,.55);
+    background:rgba(192,69,58,.08);
+  }
+  .mark.goal{
+    width:46%; aspect-ratio:1; border-radius:50%;
+    box-shadow:0 0 0 2px rgba(212,160,23,.55), 0 0 16px rgba(212,160,23,.35);
+  }
+  .mark.boxTarget{
+    width:52%; aspect-ratio:1; border-radius:14%;
+    border:2px dashed rgba(150,100,45,.7);
+    background:rgba(212,170,90,.13);
+  }
+  .ring{inset:11%; border-radius:22%; z-index:4; display:block}
+  .ring.hover{border:2px dashed rgba(224,122,95,.9); background:rgba(224,122,95,.05)}
+  .ring.hint{border:3px solid var(--gold); animation:pulse .9s ease-in-out infinite}
+  .ring.blocked{
+    inset:auto; left:50%; top:3%; width:18px; height:18px;
+    transform:translateX(-50%); border:0; border-radius:50%;
+    background:var(--gold); color:#fff; font-style:normal;
+    font-size:12px; font-weight:800; line-height:18px; text-align:center;
+    box-shadow:0 1px 3px rgba(0,0,0,.28);
+  }
+  .ring.blocked::after{content:'!'}
+  /* 猫被卡住时头顶的对话气泡 */
+  .catBubble{
+    position:absolute; z-index:9; pointer-events:none;
+    left:50%; top:-14%; transform:translate(-50%,0) scale(.6);
+    background:#fff; color:#b3541e;
+    font-size:10px; font-weight:800; font-style:normal; white-space:nowrap;
+    padding:3px 7px; border-radius:8px;
+    border:1.5px solid rgba(179,84,30,.4);
+    box-shadow:0 2px 5px rgba(80,35,10,.22);
+    opacity:0;
+    animation:catBubbleIn .35s cubic-bezier(.2,1.4,.4,1) forwards;
+  }
+  .catBubble::after{
+    content:''; position:absolute; left:50%; bottom:-4px;
+    width:7px; height:7px; background:#fff;
+    border-right:1.5px solid rgba(179,84,30,.4);
+    border-bottom:1.5px solid rgba(179,84,30,.4);
+    transform:translateX(-50%) rotate(45deg);
+  }
+  /* 猫在最顶行：气泡翻到脚下，避免被棋盘 overflow 裁掉，箭头朝上 */
+  .catBubble.below{top:auto; bottom:-14%}
+  .catBubble.below::after{
+    bottom:auto; top:-4px;
+    border-right:0; border-bottom:0;
+    border-left:1.5px solid rgba(179,84,30,.4);
+    border-top:1.5px solid rgba(179,84,30,.4);
+  }
+  @keyframes catBubbleIn{to{opacity:1; transform:translate(-50%,0) scale(1)}}
+  @keyframes pulse{
+    0%,100%{box-shadow:0 0 0 0 rgba(212,160,23,.4)}
+    50%{box-shadow:0 0 0 7px rgba(212,160,23,0)}
+  }
+  .piece{
+    inset:0; z-index:3;
+    display:flex; align-items:center; justify-content:center;
+    /* 字号跟格子走（不是跟视口走）：格子多大，棋子就多大，比例恒定不变形 */
+    font-size:clamp(26px, 8vmin, 48px);
+    /* 支持容器单位的浏览器用 cqmin（更准），不支持的自动停在上一行 */
+    font-size:min(64cqmin, 56px);
+    line-height:1;
+    filter:drop-shadow(0 2px 2px rgba(80,50,20,.22));
+  }
+  .piece.mouse{animation:bob 2s ease-in-out infinite}
+  .piece.cat{animation:bob 2.7s ease-in-out infinite}
+  /* 猫的识别环：用正方形伪元素画圆，不受格子长宽比影响（否则非正方格子会变椭圆） */
+  .piece.cat.multi::before{
+    content:''; position:absolute; left:50%; top:50%;
+    width:86%; aspect-ratio:1; transform:translate(-50%,-50%);
+    border-radius:50%; z-index:-1;
+    box-shadow:inset 0 0 0 2px rgba(32,160,140,.65), 0 0 6px 1px rgba(32,160,140,.4);
+  }
+  /* 猫的「影子」：未来可能会站到的格子。
+     关键是要一眼看出「这不是第二只猫」——所以影子灰掉、变淡，
+     并在下方补一枚虚线圈（.ghostMark），表示「只是一个预判位置」。 */
+  .piece.ghost{opacity:.3; filter:grayscale(.7) drop-shadow(0 2px 2px rgba(0,0,0,.1))}
+  .ghostMark{
+    position:absolute; left:50%; top:50%;
+    width:74%; height:74%; transform:translate(-50%,-50%);
+    border:2px dashed rgba(140,110,70,.55); border-radius:50%;
+    pointer-events:none; z-index:0;
+  }
+  /* 多猫：第一只保持橙色，第二只整体调成紫蓝，避免两只🐱长得一模一样 */
+  .piece.cat.multi[data-i="0"]::before{
+    box-shadow:inset 0 0 0 2px rgba(201,92,63,.55), 0 0 0 2px rgba(255,255,255,.5);
+    background:radial-gradient(circle at 50% 55%, rgba(224,122,95,.22), rgba(224,122,95,0) 70%);
+  }
+  .piece.cat.multi[data-i="1"]::before{
+    box-shadow:inset 0 0 0 2px rgba(110,80,165,.6), 0 0 0 2px rgba(255,255,255,.5);
+    background:radial-gradient(circle at 50% 55%, rgba(123,92,168,.26), rgba(123,92,168,0) 70%);
+  }
+  /* 只把「猫脸」本身染色，不要连编号牌和描边一起转色 */
+  .piece .face{display:block; line-height:1}
+  .piece.cat.multi[data-i="1"] .face{
+    filter:hue-rotate(198deg) saturate(1.25) brightness(.96) drop-shadow(0 2px 2px rgba(40,20,60,.28));
+  }
+  .catIdx{
+    position:absolute; right:2%; bottom:2%; z-index:6;
+    min-width:1.1em; font-size:max(11px, 4vmin); font-size:max(11px, 20cqmin); font-weight:800; line-height:1.1em;
+    height:1.1em; text-align:center; border-radius:.6em; font-style:normal;
+    color:#fff; background:var(--accent2);
+    border:1.5px solid rgba(255,255,255,.92);
+    box-shadow:0 1px 3px rgba(0,0,0,.3);
+    box-sizing:content-box;
+  }
+  .piece.cat.multi[data-i="1"] .catIdx{background:#6a4c96}
+  /* 箱子：可推的障碍。渲染成板条箱的样子（📦），带轻微落定的呼吸感 */
+  .piece.box{
+    z-index:2;
+    font-size:min(56cqmin, 48px);
+    filter:drop-shadow(0 2px 3px rgba(80,50,20,.3));
+  }
+  .piece.box::before{
+    content:'📦';
+  }
+  .piece.box .face{display:none}
+  /* 推动后落定的动画由 popBox() 用 WAAPI 播 */
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4%)}}
+  .fences{position:absolute; inset:0; z-index:5; pointer-events:none}
+  .fence{
+    position:absolute;
+    background:linear-gradient(180deg, #d2935c, #9a5f31);
+    border-radius:3px;
+    box-shadow:0 2px 4px rgba(70,35,10,.35), inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  /* 相邻段之间留 2px 重叠，否则一整道墙会断成一截一截 */
+  .fence.v{width:2.2%; transform:translateX(-50%)}
+  .fence.h{height:2.2%; transform:translateY(-50%); background:linear-gradient(90deg, #d2935c, #9a5f31)}
+  /* 机关：栅栏倒塌（3D 翻转 + 缩没），整层墙一起塌 */
+  .fence.collapse{animation:fenceDown .5s cubic-bezier(.4,0,.7,1) forwards}
+  /* 塌完之后留一道「地上的印子」：不挡路、不显眼，但让人记得这排栅栏原本在哪 */
+  .fence.down{
+    background:rgba(150,105,60,.16);
+    box-shadow:none;
+    opacity:1;
+    animation:none;
+  }
+  @keyframes fenceDown{
+    0%{opacity:1}
+    30%{opacity:1; transform:var(--tr) rotate(0deg) scaleY(1)}
+    100%{opacity:0; transform:var(--tr) rotate(var(--rot)) translateY(14px) scaleY(.2)}
+  }
+  /* 机关格：地面上的圆盘开关，踩着它会亮 */
+  .trigger{
+    position:absolute; left:50%; top:50%;
+    width:52%; height:52%; margin:-26% 0 0 -26%;
+    border-radius:50%;
+    background:radial-gradient(circle at 38% 34%, #ffe6a8, #e2a94a 60%, #b57f2c);
+    box-shadow:0 0 0 2px rgba(150,100,20,.5), inset 0 2px 3px rgba(255,255,255,.7), 0 2px 6px rgba(120,80,20,.3);
+    pointer-events:none; z-index:2;
+    animation:trigBreath 2.4s ease-in-out infinite;
+  }
+  .trigger::after{
+    content:'⚙'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:.62em; color:#7a5310; opacity:.85;
+  }
+  @keyframes trigBreath{0%,100%{transform:scale(1); opacity:.88}50%{transform:scale(1.1); opacity:1}}
+  /* 踩下后：短暂爆亮，然后成为普通地板 */
+  .trigger.fired{animation:trigFire .55s ease-out forwards}
+  @keyframes trigFire{
+    0%{transform:scale(1.1); background:radial-gradient(circle, #fff8d8, #ffcc44)}
+    55%{transform:scale(1.55); opacity:.9; background:radial-gradient(circle, #fffbe8, #ffb300)}
+    100%{transform:scale(.2); opacity:0}
+  }
+  .hintline{min-height:17px; text-align:center; font-size:11.5px; color:var(--muted); padding:0 4px}
+  /* 无解横幅：常驻警示条（亮牌不掀桌——永不自动判负） */
+  .deadBanner{
+    display:none; align-items:center; gap:8px;
+    background:linear-gradient(135deg, rgba(224,122,95,.14), rgba(192,69,58,.10));
+    border:1.5px solid rgba(192,69,58,.45); border-radius:12px;
+    padding:8px 10px; font-size:12px; font-weight:600; color:#8a3a30;
+  }
+  .deadBanner.show{display:flex}
+  .deadBanner .db-icon{font-size:15px; flex:none; animation:dbPulse 1.6s ease-in-out infinite}
+  .deadBanner .db-text{flex:1; min-width:0; line-height:1.35}
+  .deadBanner .db-text small{display:block; font-weight:400; font-size:10.5px; color:#a05a4e; margin-top:1px}
+  .deadBanner button{
+    flex:none; font-size:11.5px; padding:6px 10px; border-radius:9px;
+    background:#c95c3f; color:#fff; border-color:#a44a33; font-weight:700;
+  }
+  @keyframes dbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+  .controls{display:flex; gap:7px}
+  button{
+    appearance:none; border:1px solid rgba(120,80,45,.22);
+    background:rgba(255,255,255,.62); color:var(--ink);
+    font:inherit; font-size:12.5px; font-weight:600;
+    padding:9px 10px; border-radius:12px; cursor:pointer;
+    flex:1; white-space:nowrap;
+    transition:transform .08s ease, background .15s ease, opacity .15s ease;
+  }
+  button:hover{background:rgba(255,255,255,.85)}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.38; cursor:default; transform:none}
+  button.primary{background:var(--accent); border-color:var(--accent2); color:#fff}
+  button.primary:hover{background:#e88a71}
+  .controls button{min-height:40px}
+  kbd{font-family:inherit; font-size:9.5px; font-weight:600; opacity:.45; margin-left:3px}
+  .overlay{
+    position:fixed; top:0; right:0; bottom:0; left:0; z-index:50;
+    inset:0;
+    display:flex; align-items:center; justify-content:center;
+    padding:20px;
+    background:rgba(45,28,16,.34);
+    backdrop-filter:blur(5px);
+    -webkit-backdrop-filter:blur(5px);
+  }
+  .overlay.hidden{display:none}
+  /* ===== 结局演出 ===== */
+  .finale{display:none; justify-content:center; align-items:center; height:120px; margin:6px 0 2px; position:relative; overflow:hidden}
+  .finale.show{display:flex}
+  .finale .fm{font-size:44px; animation:fmIn .7s cubic-bezier(.2,1.4,.4,1) both}
+  .finale .fx{position:absolute; font-size:16px; opacity:0}
+  .finale.win .fm{animation:fmHome 1.1s cubic-bezier(.2,1.2,.35,1) both}
+  .finale.win .fx{animation:fxSpark 1.5s ease-out infinite}
+  .finale.win .fx:nth-child(2){left:18%; animation-delay:.15s}
+  .finale.win .fx:nth-child(3){left:38%; animation-delay:.45s; top:12%}
+  .finale.win .fx:nth-child(4){right:20%; animation-delay:.3s; top:8%}
+  .finale.win .fx:nth-child(5){right:8%; animation-delay:.6s}
+  .finale.lose .fm{animation:fmCry .9s ease-in-out infinite}
+  .finale.lose .fx{animation:fxTear 1.4s ease-in infinite; left:calc(50% - 26px); top:56%}
+  .finale.lose .fx:nth-child(3){left:calc(50% + 8px); animation-delay:.7s}
+  .finale.quit .fm{animation:fmNight 1.2s ease both}
+  .finale.quit .fx{animation:fxRain 1.6s linear infinite; right:26%; top:-10%}
+  .finale.quit .fx:nth-child(3){right:42%; animation-delay:.5s; top:-14%}
+  .finale.quit .fx:nth-child(4){right:60%; animation-delay:1s; top:-8%}
+  @keyframes fmIn{from{transform:scale(.2); opacity:0} to{transform:scale(1); opacity:1}}
+  @keyframes fmHome{
+    0%{transform:translateY(-26px) scale(.3); opacity:0}
+    45%{transform:translateY(0) scale(1.15); opacity:1}
+    60%{transform:translateY(-7px) scale(.96)}
+    78%{transform:translateY(0) scale(1.05)}
+    100%{transform:translateY(0) scale(1)}
+  }
+  @keyframes fxSpark{0%{transform:translateY(8px) scale(.4) rotate(0); opacity:0} 35%{opacity:1} 100%{transform:translateY(-34px) scale(1) rotate(160deg); opacity:0}}
+  @keyframes fmCry{0%,100%{transform:rotate(-7deg) translateY(0)} 50%{transform:rotate(7deg) translateY(3px)}}
+  @keyframes fxTear{0%{transform:translateY(0) scale(1); opacity:.95} 80%{opacity:.6} 100%{transform:translateY(30px) scale(.5); opacity:0}}
+  @keyframes fmNight{0%{transform:translateY(0) scale(1)} 100%{transform:translateY(6px) scale(.92); opacity:.9}}
+  @keyframes fxRain{0%{transform:translateY(0); opacity:0} 20%{opacity:.7} 100%{transform:translateY(130px); opacity:0}}
+  .card h2.pop{animation:h2Pop .6s cubic-bezier(.2,1.6,.4,1) both}
+  @keyframes h2Pop{from{transform:scale(.4) rotate(-6deg); opacity:0} to{transform:scale(1) rotate(0); opacity:1}}
+  .card{
+    width:min(88vw, 340px);
+    background:#fffaf1;
+    border-radius:22px;
+    padding:22px 20px 18px;
+    text-align:center;
+    box-shadow:0 30px 60px -20px rgba(60,30,10,.5), inset 0 1px 0 #fff;
+    animation:cardin .22s ease-out;
+  }
+  @keyframes cardin{from{transform:translateY(10px) scale(.97); opacity:0} to{transform:none; opacity:1}}
+  .card h2{margin:0 0 6px; font-size:22px; letter-spacing:-.01em}
+  .card p{margin:0 0 8px; font-size:12.5px; line-height:1.55; color:var(--muted)}
+  .stars{height:30px; font-size:25px; letter-spacing:5px; color:var(--gold); margin-bottom:10px}
+  .card .controls{margin-top:12px}
+  /* 设置面板 */
+  .setCard{max-width:400px}
+  .setRow{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:12px 2px; font-size:14px; font-weight:600; color:var(--ink);
+    border-bottom:1px solid rgba(58,43,34,.09); cursor:pointer;
+  }
+  .setRow small{display:block; font-size:10.5px; font-weight:400; color:var(--muted)}
+  .setRow input{
+    appearance:none; -webkit-appearance:none;
+    width:44px; height:26px; border-radius:13px; flex:0 0 auto;
+    background:rgba(58,43,34,.16); position:relative; cursor:pointer;
+    transition:background .18s; outline:none; margin:0;
+  }
+  .setRow input::after{
+    content:''; position:absolute; top:3px; left:3px;
+    width:20px; height:20px; border-radius:50%; background:#fff;
+    box-shadow:0 2px 5px rgba(0,0,0,.22); transition:left .18s;
+  }
+  .setRow input:checked{background:var(--gold)}
+  .setRow input:checked::after{left:21px}
+  .setNote{margin:10px 2px 0; font-size:11px; color:var(--muted); line-height:1.5}
+  #setBtn{padding:0 14px; font-size:16px; line-height:1}
+  @media (max-width:380px){
+    .brand{font-size:21px}
+    button{font-size:12px; padding:9px 6px}
+    .grid{gap:5px}
+    .chip b{font-size:13px}
+    .chip span{font-size:8.5px}
+  }
+  @media (hover:none), (pointer:coarse){
+    .controls button{min-height:44px}
+    .levelBtn{min-height:0}
+    .controls{gap:6px}
+    .chip{min-height:44px}
+    .pickerClose{width:36px; height:36px}
+    .pickerReset{min-height:0; padding:6px 0}
+    .tip{font-size:12.5px}
+  }
+  /* 横屏手机（高 ≤ 520px）：竖排装不下整块，改成「棋盘在左、信息在右」，
+     棋盘高度撑满，比原来的 60vh 大得多，按钮也不会掉出屏幕 */
+  @media (orientation:landscape) and (max-height:520px){
+    body{padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
+    .app{
+      width:min(96vw, 900px);
+      display:grid;
+      grid-template-columns:auto minmax(180px, 1fr);
+      grid-template-rows:auto auto auto 1fr;
+      grid-template-areas:
+        "board top"
+        "board tip"
+        "board hint"
+        "board controls";
+      column-gap:16px;
+      row-gap:6px;
+      align-items:start;
+      margin:auto 0;
+    }
+    .app > .top{grid-area:top}
+    .app > .tip{grid-area:tip}
+    .app > .frame{grid-area:board; align-self:center}
+    .app > .hintline{grid-area:hint}
+    .app > .controls{grid-area:controls; align-self:end}
+    .frame{width:min(86vh, 46vw)}
+    .top{flex-direction:column; align-items:flex-start; gap:4px}
+    .level{text-align:left}
+    .controls{flex-wrap:wrap}
+  }
+/* 短屏（高 ≤ 560px，非横屏）：内容会比屏幕高，收紧间距和按钮，
+     让棋盘 + 提示 + 按钮尽量一屏放下，避免玩家还要滚动 */
+  @media (orientation:portrait) and (max-height:560px){
+    body{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+    .app{gap:5px}
+    .brand{font-size:19px}
+    .top{gap:6px}
+    .tip{font-size:11px; line-height:1.4; -webkit-line-clamp:2; display:-webkit-box; -webkit-box-orient:vertical; overflow:hidden}
+    .hintline{font-size:10.5px; min-height:14px}
+    .controls button{min-height:38px; padding:6px 5px; font-size:12px}
+    .controls kbd{display:none}
+    .frame{padding:6px; border-radius:16px}
+    .app{width:min(94vw, 540px, 52vh)}
+  }
+
+  /* 平板竖屏 / 窄桌面窗口（620~719px 宽）：还没到双栏，但 60vh 这个老约束
+     会把棋盘压到 400px 左右，白白浪费两侧空间。
+     不能用纯 vh：单列时顶部标题、提示、状态、按钮大约吃掉 290px，
+     按 76vh 给棋盘会直接把页面顶出视口（820x700 实测溢出 32px）。
+     所以改成「视口高减去固定栏位」再夹一个上限。 */
+  @media (min-width: 620px) and (max-width: 719px) and (min-height: 560px){
+    .app{width:min(92vw, 560px, calc(100vh - 292px)); gap:11px}
+    .brand{font-size:26px}
+    .tip{font-size:12.5px; padding:8px 12px}
+    .hintline{font-size:12px}
+    .controls button{min-height:42px; font-size:13px}
+  }
+
+  /* ===== 桌面端（键鼠 + 宽屏）：棋盘放左边固定大尺寸，信息栏放右边 =====
+     以前所有尺寸都按「手机竖屏」算（app 宽度 = 60vh），在 1080p 上棋盘只有
+     648px 见方、周围全是空白，鼠标悬停还得伸到屏幕中间。这里改成左棋盘右信息栏。
+     断点定在 720px 而不是常见的 900px：单列到 720px 时棋盘只有 ~330px，
+     两侧各空出近 200px 纯浪费，而 720px 宽度足够放下 330px 棋盘 + 280px 信息栏。 */
+  .kbdHelp{display:none}
+  @media (min-width: 720px) and (min-height: 520px){
+    body{padding:18px 22px}
+    /* 用 fit-content 让 app 正好等于「棋盘 + 间隙 + 信息栏」的宽度再居中。
+       之前写死 width:min(1020px,94vw)，1024 以上多出来的宽度全堆在右边，
+       1920 下整块内容看着明显偏左。 */
+    .app{
+      width:fit-content;
+      max-width:94vw;
+      display:grid;
+      grid-template-columns:auto minmax(248px, 340px);
+      grid-template-areas:"board side";
+      column-gap:26px;
+      align-items:center;
+      margin:auto 0;
+    }
+    .app > .frame{grid-area:board}
+    /* 右栏是一个整体：flex 竖排 + gap，不在外层 grid 里逐行摆放。
+       这样信息自然成组，不会因为棋盘跨多行而把每行平均撑高、裂出空洞。 */
+    .side{
+      grid-area:side;
+      display:flex; flex-direction:column; gap:9px;
+      align-self:center;
+    }
+    .side > *{order:0}
+    /* 棋盘尺寸：受屏高、屏幕宽度、最大 600px 三重约束，格子最少也有 ~45px */
+    .frame{width:min(70vh, 600px, 52vw); padding:13px; border-radius:24px}
+    .board{border-radius:13px}
+    .brand{font-size:clamp(20px, 2.4vh, 27px)}
+    .top{gap:8px}
+    .level b{font-size:14px}
+    .level span{font-size:11.5px}
+    .pick{font-size:11px}
+    .tip{font-size:12.5px; line-height:1.5; padding:8px 12px; min-height:38px}
+    .hintline{font-size:12px; min-height:18px; text-align:left}
+    .controls{gap:7px}
+    .controls button{min-height:38px; font-size:12.5px}
+    .controls kbd{font-size:10px; opacity:.55}
+    /* 鼠标在可走格上给明确的可点反馈（触屏不显示指针，不影响） */
+    .cell.canGo{cursor:pointer}
+    .cell.canGo:hover{background:#fdf6ea}
+    .kbdHelp{
+      display:flex; flex-direction:column; gap:4px;
+      font-size:11px; line-height:1.45; color:var(--muted);
+      background:rgba(255,255,255,.4);
+      border:1px solid rgba(140,100,60,.13);
+      border-radius:11px; padding:8px 10px;
+    }
+    .kbdHelp b{font-size:11px; color:#6f5a48; letter-spacing:.04em}
+    .kbdHelp kbd{
+      display:inline-block; min-width:17px; margin:0 1px;
+      padding:1px 4px; border-radius:4px;
+      background:rgba(255,255,255,.85); border:1px solid rgba(120,80,45,.22);
+      font-size:10.5px; font-weight:700; text-align:center;
+      opacity:1; color:#5b4a3d;
+    }
+  }
+  /* 超宽屏：棋盘再放宽一点，信息栏不至于过宽 */
+  @media (min-width: 1500px) and (min-height: 820px){
+    .app{width:min(1240px, 92vw)}
+    .frame{width:min(72vh, 700px, 54vw)}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="frame">
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+    </div>
+  </div>
+
+  <div class="side">
+  <div class="top">
+    <div class="brand">OMG Cat</div>
+    <button class="level levelBtn" id="levelBtn" type="button" aria-label="选择关卡">
+      <b id="levelName">第 1 关 · 照面</b>
+      <span id="stats">0 步 · 最少 4</span>
+      <em class="pick">选关 ▾</em>
+    </button>
+  </div>
+
+  <div class="tip" id="tip"></div>
+
+  <div class="hintline" id="hintLine"></div>
+  <div class="deadBanner" id="deadBanner">
+    <span class="db-icon" id="deadBannerIcon">⚠️</span>
+    <span class="db-text"><span id="deadBannerMain">这一步之后已无解</span>
+      <small id="deadBannerSub">撤销这一步，或者重开</small>
+    </span>
+    <button id="deadBannerBtn" type="button">撤销</button>
+  </div>
+
+  <div class="kbdHelp" id="kbdHelp">
+    <b>键鼠操作</b>
+    <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走一步</span>
+    <span>鼠标悬停任意格 → 先看猫会往哪走</span>
+    <span>点远处格子 → 连走（带确认）</span>
+    <span><kbd>Z</kbd> 撤销 <kbd>R</kbd> 重来 <kbd>H</kbd> 提示 <kbd>L</kbd> 选关</span>
+  </div>
+
+  <div class="controls">
+    <button id="undoBtn">撤销<kbd>Z</kbd></button>
+    <button id="resetBtn">重来<kbd>R</kbd></button>
+    <button id="hintBtn">提示<kbd>H</kbd></button>
+    <button id="soundBtn">音效 开</button>
+    <button id="setBtn" aria-label="设置">⚙</button>
+  </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overlay">
+  <div class="card">
+    <h2 id="ovTitle"></h2>
+    <div class="finale" id="finale">
+      <span class="fx"></span><span class="fx"></span><span class="fx"></span><span class="fx"></span>
+      <span class="fm" id="finaleFace">🐭</span>
+    </div>
+    <p id="ovText"></p>
+    <div class="stars" id="ovStars"></div>
+    <div class="controls">
+      <button id="ovUndo">退回一步</button>
+      <button id="ovRetry">重玩本关</button>
+      <button id="ovPick">选关</button>
+      <button id="ovNext" class="primary">下一关</button>
+    </div>
+  </div>
+</div>
+
+<div class="picker hidden" id="picker">
+  <div class="pickerCard">
+    <div class="pickerHead">
+      <div>
+        <h2>选择关卡</h2>
+        <p id="pickerSub">全部开放，按章节挑着玩</p>
+      </div>
+      <button class="pickerClose" id="pickerClose" type="button" aria-label="关闭选关">✕</button>
+    </div>
+    <div id="pickerBody"></div>
+    <div class="pickerFoot">
+      <span id="pickerStats"></span>
+      <button class="quitBtn" id="quitBtn" type="button">退出本关</button>
+      <button class="pickerReset" id="pickerReset" type="button">清除进度</button>
+    </div>
+  </div>
+</div>
+
+<div class="picker hidden tutorial" id="tutorial">
+  <div class="pickerCard tutCard">
+    <div class="pickerHead">
+      <div>
+        <div class="tutLead">新手教学</div>
+        <h2 id="tutTitle"></h2>
+      </div>
+      <button class="pickerClose" id="tutClose" type="button" aria-label="关闭教程">✕</button>
+    </div>
+    <div class="tutBody" id="tutBody"></div>
+    <div class="controls">
+      <button class="primary" id="tutOk" type="button">知道了</button>
+    </div>
+  </div>
+</div>
+
+<div class="picker hidden tutorial pathConfirm" id="pathConfirm">
+  <div class="pickerCard tutCard">
+    <div class="pickerHead">
+      <div>
+        <div class="tutLead">连走</div>
+        <h2>要这样走吗？</h2>
+      </div>
+      <button class="pickerClose" id="pathCancel" type="button" aria-label="取消">✕</button>
+    </div>
+    <div class="tutBody" id="pathText">
+      老鼠会沿 <b id="pathSteps">0</b> 步路线连走，<b>猫每步都会追上来</b>——
+      半路被追上就输（本局失败）。想清楚了再走。
+    </div>
+    <div class="controls">
+      <button id="pathNo" type="button">先不走</button>
+      <button class="primary" id="pathGo" type="button">出发！</button>
+    </div>
+  </div>
+</div>
+
+<div class="picker hidden" id="settingsPanel">
+  <div class="pickerCard setCard">
+    <div class="pickerHead">
+      <div>
+        <h2>设置</h2>
+      </div>
+      <button class="pickerClose" id="setClose" type="button" aria-label="关闭设置">✕</button>
+    </div>
+    <div class="tutBody" id="setBody">
+      <label class="setRow">
+        <span>🎵 背景音乐</span>
+        <input type="checkbox" id="setMusic">
+      </label>
+      <label class="setRow">
+        <span>👆 点格子直接走<small id="setModeHint">（关＝点两下才走）</small></span>
+        <input type="checkbox" id="setTap">
+      </label>
+      <label class="setRow">
+        <span>📳 振动反馈</span>
+        <input type="checkbox" id="setBuzz">
+      </label>
+      <p class="setNote">音效开关在底部按钮栏（🔊）。设置保存在本机。</p>
+    </div>
+    <div class="controls">
+      <button class="primary" id="setOk" type="button">完成</button>
+    </div>
+  </div>
+</div>
+
+<!--
+  单文件版：由 tools/build-standalone.cjs 从 game.html + engine.js 自动生成。
+  不要手改这个文件，改 game.html / engine.js 后重新构建。
+  这个版本不依赖任何外部文件，可以直接发给别人、拷进手机打开。
+-->
+<script>
+(function (g) {
+  const DIRS = [
+    { dx: 0, dy: -1, dir: 'U' },
+    { dx: 0, dy: 1, dir: 'D' },
+    { dx: -1, dy: 0, dir: 'L' },
+    { dx: 1, dy: 0, dir: 'R' },
+  ];
+
+  const key = (p) => p[0] + ',' + p[1];
+  const eq = (a, b) => a[0] === b[0] && a[1] === b[1];
+
+  function edgeKey(a, b) {
+    const p = [a, b].sort((m, n) => (m[0] - n[0]) || (m[1] - n[1]));
+    return p[0][0] + ',' + p[0][1] + '|' + p[1][0] + ',' + p[1][1];
+  }
+
+  function lcm(a, b) {
+    let x = a;
+    let y = b;
+    while (y) { const t = x % y; x = y; y = t; }
+    return (a / x) * b;
+  }
+
+  function makeLevel(def) {
+    const W = def.W;
+    const H = def.H;
+    // 多洞：优先 def.holes，否则退回单洞 def.hole（旧关卡保持原样）
+    const holes = (def.holes && def.holes.length ? def.holes : [def.hole]).map((p) => p.slice());
+    const isHole = (p) => holes.some((h) => eq(h, p));
+    // 转接门：成对的格子，老鼠踩上去立即传送到对面；猫和箱子把传送格当普通地板/禁入格
+    const portals = (def.portals || []).map((pr) => [pr[0].slice(), pr[1].slice()]);
+    function portalExit(p) {
+      for (const pr of portals) {
+        if (eq(pr[0], p)) return pr[1];
+        if (eq(pr[1], p)) return pr[0];
+      }
+      return null;
+    }
+    function portalIdx(p) {
+      for (let i = 0; i < portals.length; i++) {
+        if (eq(portals[i][0], p) || eq(portals[i][1], p)) return i;
+      }
+      return -1;
+    }
+    const catBump = !!def.catBump;
+    const catMode = def.catMode || 'chase';
+    const parseEdge = (f) => {
+      const parts = f.split('|').map((s) => s.split(',').map(Number));
+      return edgeKey(parts[0], parts[1]);
+    };
+    const walls = new Set();
+    for (const f of def.fences || []) walls.add(parseEdge(f));
+
+    // 机关：老鼠踩到 at 格时，永久移除 opens 里列出的栅栏（整组倒塌）。
+    // 猫不会触发机关、也不受「已开」影响——机关是玩家专属的钥匙。
+    const triggers = (def.triggers || []).map((t) => ({
+      at: t.at.slice(),
+      opens: (t.opens || []).map(parseEdge),
+      label: t.label || '',
+    }));
+    // 当前生效的栅栏集合：随触发状态切换（同步执行，solve 每展开一个节点前重设）
+    let curWalls = walls;
+    const wallCache = new Map();
+    function wallsForFired(fired) {
+      if (!triggers.length) return walls;
+      let mask = 0;
+      for (const i of fired || []) mask |= (1 << i);
+      const hit = wallCache.get(mask);
+      if (hit) return hit;
+      const w = new Set(walls);
+      for (let i = 0; i < triggers.length; i++) {
+        if (!(mask & (1 << i))) continue;
+        for (const e of triggers[i].opens) w.delete(e);
+      }
+      wallCache.set(mask, w);
+      return w;
+    }
+    const firesAt = (p) => {
+      const out = [];
+      for (let i = 0; i < triggers.length; i++) if (eq(triggers[i].at, p)) out.push(i);
+      return out;
+    };
+    // 外部（UI/测试）把当前已经踩过的机关装回来，之后的 canStep/neighbors 都用这套地形
+    let firedNow = [];
+    function setFired(list) {
+      firedNow = (list || []).slice();
+      curWalls = wallsForFired(firedNow);
+      return firedNow;
+    }
+    const getFired = () => firedNow.slice();
+
+    // 多猫：优先 def.cats，否则退回单猫 def.cat（旧关卡保持原样）
+    // def.cats = [] 明确表示「本关没有猫」（评估工具用）
+    const catDefs = Array.isArray(def.cats) ? def.cats : (def.cat ? [def.cat] : []);
+    const startCats = catDefs.map((p) => p.slice());
+    // 箱子：老鼠可以推（推动方向下一格必须合法），猫把箱子当硬墙
+    const startBoxes = (def.boxes || []).map((p) => p.slice());
+    // 每只猫的节奏，默认每回合走 1 步
+    const catPatterns = startCats.map((_, i) => {
+      const p = (def.catPatterns && def.catPatterns[i]) || [1];
+      return p.length ? p.slice() : [1];
+    });
+    let phaseCount = 1;
+    for (const p of catPatterns) phaseCount = lcm(phaseCount, p.length);
+
+    const inb = (p) => p[0] >= 0 && p[1] >= 0 && p[0] < W && p[1] < H;
+    const canStep = (a, b) => inb(b) && !curWalls.has(edgeKey(a, b));
+    const boxKey = (boxes) => boxes.map(key).join(';');
+    const boxAt = (boxes, p) => boxes.some((b) => eq(b, p));
+
+    // 老鼠从 a 走到 b（相邻格）：若 b 是箱子，尝试把它沿同方向推一格。
+    // 推动条件：箱子前方格 c 在界内、a→b 与 b→c 都无栅栏、c 无箱子/猫、c 不是洞（箱子不能堵死洞）。
+    // b 若是转接门入口：老鼠传送到对面出口，箱子不会被传送（箱子按普通地板处理）。
+    // 返回 { ok, boxes, to }：ok=false 表示这步走不进 b；to = 传送后的落点（无门则等于 b）。
+    function mouseStep(m, dir, boxes, cats) {
+      const d = DIRS.find((x) => x.dir === dir);
+      const b = [m[0] + d.dx, m[1] + d.dy];
+      const c = [b[0] + d.dx, b[1] + d.dy];
+      if (!canStep(m, b)) return { ok: false, boxes };
+      const bi = boxes.findIndex((x) => eq(x, b));
+      if (bi < 0) {
+        // 传送门：入口格 b 无箱子时，老鼠踩上去直接传到对面
+        const exit = portalExit(b);
+        if (exit && !boxAt(boxes, exit)) return { ok: true, boxes, to: exit.slice() };
+        return { ok: true, boxes, to: b.slice() };
+      }
+      // 前面是箱子：尝试推
+      if (!canStep(b, c)) return { ok: false, boxes };
+      if (boxAt(boxes, c)) return { ok: false, boxes };
+      if (cats.some((x) => eq(x, c))) return { ok: false, boxes };
+      if (isHole(c)) return { ok: false, boxes };
+      // 箱子不能推进传送门（避免复杂连锁，保持规则简单）
+      if (portalIdx(c) >= 0) return { ok: false, boxes };
+      const nb = boxes.map((x) => x.slice());
+      nb[bi] = c;
+      return { ok: true, boxes: nb, pushed: bi, to: b.slice() };
+    }
+
+    function neighbors(p) {
+      const out = [];
+      for (const d of DIRS) {
+        const q = [p[0] + d.dx, p[1] + d.dy];
+        if (canStep(p, q)) out.push({ p: q, dir: d.dir, dx: d.dx, dy: d.dy });
+      }
+      return out;
+    }
+
+    function bfsFrom(from, block) {
+      const dist = new Map([[key(from), 0]]);
+      const queue = [from];
+      for (let i = 0; i < queue.length; i++) {
+        const cur = queue[i];
+        const cd = dist.get(key(cur));
+        for (const n of neighbors(cur)) {
+          if (block && eq(n.p, block)) continue;
+          const k = key(n.p);
+          if (!dist.has(k)) {
+            dist.set(k, cd + 1);
+            queue.push(n.p);
+          }
+        }
+      }
+      return (p) => (dist.has(key(p)) ? dist.get(key(p)) : Infinity);
+    }
+
+    function catNext(cat, mouse, lastDir) {
+      return catNextOne(cat, mouse, null, lastDir);
+    }
+
+    function catNextOne(cat, mouse, blocked, lastDir, boxes) {
+      if (eq(cat, mouse)) return cat.slice();
+      if (catMode === 'direct') {
+        const dx = mouse[0] - cat[0];
+        const dy = mouse[1] - cat[1];
+        const axes = Math.abs(dx) >= Math.abs(dy)
+          ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
+          : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
+        for (const a of axes) {
+          if (!a[0] && !a[1]) continue;
+          const p = [cat[0] + a[0], cat[1] + a[1]];
+          if (isHole(p)) continue;
+          // 传送格对猫是禁入格（猫不会踩门、不会被传送）
+          if (portalIdx(p) >= 0) continue;
+          if (!canStep(cat, p)) continue;
+          if (boxes && boxAt(boxes, p)) continue;
+          if (blocked && blocked.has(key(p))) continue;
+          return p;
+        }
+        return cat.slice();
+      }
+      // v0.13 起取消「聪明猫」：全部关卡统一用 direct（见下方 if (catMode === 'direct')）。
+      // 早期这里有一条 BFS 最短路追击分支，已删除——猫的行为只有一种，玩家不用学两套规则。
+      if (catBump && Math.abs(cat[0] - mouse[0]) + Math.abs(cat[1] - mouse[1]) === 1 && !canStep(cat, mouse)) {
+        return cat.slice();
+      }
+      const dist = bfsFrom(mouse, holes[0]);
+      const d0 = dist(cat);
+      const opts = neighbors(cat)
+        .filter((n) => !isHole(n.p))
+        .filter((n) => portalIdx(n.p) < 0)
+        .filter((n) => !(boxes && boxAt(boxes, n.p)))
+        .filter((n) => !(blocked && blocked.has(key(n.p))))
+        .map((n) => ({ p: n.p, dir: n.dir, dx: n.dx, dy: n.dy, d: dist(n.p) }));
+      if (!opts.length) return cat.slice();
+      const min = Math.min.apply(null, opts.map((o) => o.d));
+      if (!(min < d0)) return cat.slice();
+      let cands = opts.filter((o) => o.d === min);
+      const followed = cands.find((o) => o.dir === lastDir);
+      if (followed) return followed.p;
+      const dx = mouse[0] - cat[0];
+      const dy = mouse[1] - cat[1];
+      const horizontal = Math.abs(dx) > Math.abs(dy);
+      const axis = cands.filter((o) => (horizontal ? o.dx !== 0 : o.dy !== 0));
+      if (axis.length) cands = axis;
+      return cands[0].p;
+    }
+
+    // 一只猫按自己的节奏走若干格
+    function moveOneCat(cat, mouse, blocked, steps, lastDir, boxes) {
+      let c = cat.slice();
+      for (let i = 0; i < steps; i++) {
+        const n = catNextOne(c, mouse, blocked, lastDir, boxes);
+        if (eq(n, c)) break;
+        c = n;
+        if (eq(c, mouse)) break;
+      }
+      return c;
+    }
+
+    // 所有猫按 0→n 顺序结算：后面的猫会把前面猫的新位置当作阻挡，
+    // 因此两只猫永远不会重叠，而且会互相让路/堵住。
+    function catsNext(cats, mouse, phase, lastDir, boxes) {
+      const ph = phase || 0;
+      const live = cats.map((p) => p.slice());
+      for (let i = 0; i < live.length; i++) {
+        const blocked = new Set();
+        for (let j = 0; j < live.length; j++) if (j !== i) blocked.add(key(live[j]));
+        const pat = catPatterns[i];
+        const steps = pat[ph % pat.length];
+        live[i] = moveOneCat(live[i], mouse, blocked, steps, lastDir, boxes);
+      }
+      return live;
+    }
+
+    // 同 catsNext，但额外返回「每只猫本回合不动的原因」：
+    // 'cat' = 被另一只猫挡住的（双猫互挡），'box' = 被箱子挡住的，'portal' = 被转接门挡住的，
+    // 'wall' = 被地形/洞口挡住的，'' = 动了
+    function catsNextDetail(cats, mouse, phase, lastDir, boxes) {
+      const ph = phase || 0;
+      const live = cats.map((p) => p.slice());
+      const why = [];
+      for (let i = 0; i < live.length; i++) {
+        const blocked = new Set();
+        for (let j = 0; j < live.length; j++) if (j !== i) blocked.add(key(live[j]));
+        const pat = catPatterns[i];
+        const steps = pat[ph % pat.length];
+        const before = live[i];
+        live[i] = moveOneCat(before, mouse, blocked, steps, lastDir, boxes);
+        if (!eq(before, live[i])) { why.push(''); continue; }
+        // 不动：去掉猫的阻挡再看它本来会不会动
+        const free = moveOneCat(before, mouse, null, steps, lastDir, boxes);
+        if (!eq(free, before)) { why.push('cat'); continue; }
+        // 再去掉箱子看是不是箱子挡的
+        if (boxes && boxes.length) {
+          const noBox = moveOneCat(before, mouse, null, steps, lastDir, null);
+          if (!eq(noBox, before)) { why.push('box'); continue; }
+        }
+        // 再去掉传送门（传送格对猫是禁入的）看是不是门挡的
+        if (portals.length) {
+          const noPortal = catNextOneNoPortal(before, mouse, null, lastDir, boxes);
+          if (!eq(noPortal, before)) { why.push('portal'); continue; }
+        }
+        why.push('wall');
+      }
+      return { cats: live, why };
+    }
+
+    // 传送门被当作普通地板的猫走法（仅用于 catsNextDetail 的原因判定）
+    function catNextOneNoPortal(cat, mouse, blocked, lastDir, boxes) {
+      if (!portals.length) return catNextOne(cat, mouse, blocked, lastDir, boxes);
+      if (eq(cat, mouse)) return cat.slice();
+      if (catMode === 'direct') {
+        const dx = mouse[0] - cat[0];
+        const dy = mouse[1] - cat[1];
+        const axes = Math.abs(dx) >= Math.abs(dy)
+          ? [[Math.sign(dx), 0], [0, Math.sign(dy)]]
+          : [[0, Math.sign(dy)], [Math.sign(dx), 0]];
+        for (const a of axes) {
+          if (!a[0] && !a[1]) continue;
+          const p = [cat[0] + a[0], cat[1] + a[1]];
+          if (isHole(p)) continue;
+          if (!canStep(cat, p)) continue;
+          if (boxes && boxAt(boxes, p)) continue;
+          if (blocked && blocked.has(key(p))) continue;
+          return p;
+        }
+        return cat.slice();
+      }
+      return cat.slice();
+    }
+
+    const catsKey = (cats) => cats.map(key).join('|');
+
+    function solve(m, catsArg, boxesArg, budget) {
+      const keep = firedNow;
+      const r = solveInner(m, catsArg, boxesArg, budget);
+      // solve 会把 curWalls 推到搜索路径上的某个分支，返回前必须还原成调用方的真实地形
+      setFired(keep);
+      return r;
+    }
+
+    function solveInner(m, catsArg, boxesArg, budget) {
+      // budget：状态数上限（默认 300000）。用于游戏内实时无解检测，
+      // 超限时返回 { ok:false, limit:true }，调用方应把它当作「未知」而非「无解」。
+      const LIMIT = budget || 300000;
+      // catsArg 支持三种形式：[]（无猫）、[x,y]（单猫）、[[x,y],...]（多猫）
+      let c0;
+      if (!Array.isArray(catsArg)) c0 = [catsArg.slice()];
+      else if (catsArg.length === 0) c0 = [];
+      else if (Array.isArray(catsArg[0])) c0 = catsArg.map((p) => p.slice());
+      else c0 = [catsArg.slice()];
+      const b0 = (boxesArg || startBoxes).map((p) => p.slice());
+      const hasBoxes = startBoxes.length > 0;
+      const useStep = hasBoxes || portals.length;
+      const hasTrig = triggers.length > 0;
+      const bKey = (b) => (hasBoxes ? boxKey(b) : '');
+      const fKey = (f) => (hasTrig ? f.slice().sort((a, b) => a - b).join('.') : '');
+      curWalls = wallsForFired(firedNow);
+      const start = key(m) + '|' + catsKey(c0) + '|' + bKey(b0) + '|0' + '|' + fKey(firedNow);
+      const prev = new Map([[start, null]]);
+      // fired：已经踩过的机关下标；机关状态必须进搜索键，否则会剪掉「先开门再回来」的分支
+      const queue = [{ m: m.slice(), cs: c0, bs: b0, ph: 0, fired: firedNow.slice() }];
+      for (let i = 0; i < queue.length; i++) {
+        if (prev.size > LIMIT) return { ok: false, limit: true, len: Infinity, steps: [] };
+        const cur = queue[i];
+        // 还原这个节点的地形（栅栏可能已被机关打开）
+        curWalls = wallsForFired(cur.fired);
+        const ck = key(cur.m) + '|' + catsKey(cur.cs) + '|' + bKey(cur.bs) + '|' + cur.ph + '|' + fKey(cur.fired);
+        for (const n of neighbors(cur.m)) {
+          if (cur.cs.some((c) => eq(c, n.p))) continue;
+          // 有箱子或有传送门的关卡：走法要经 mouseStep 验证（推箱/传送）
+          let nb = cur.bs;
+          let to = n.p;
+          if (useStep) {
+            const st = mouseStep(cur.m, n.dir, cur.bs, cur.cs);
+            if (!st.ok) continue;
+            nb = st.boxes;
+            to = st.to || n.p;
+            if (isHole(to)) {
+              const path = [n.dir];
+              let k = ck;
+              let pv = prev.get(k);
+              while (pv) {
+                path.push(pv.dir);
+                k = pv.key;
+                pv = prev.get(k);
+              }
+              path.reverse();
+              return { ok: true, len: path.length, steps: path };
+            }
+          } else if (isHole(n.p)) {
+            const path = [n.dir];
+            let k = ck;
+            let pv = prev.get(k);
+            while (pv) {
+              path.push(pv.dir);
+              k = pv.key;
+              pv = prev.get(k);
+            }
+            path.reverse();
+            return { ok: true, len: path.length, steps: path };
+          }
+          // 踩中机关：栅栏立刻打开（此后本分支的地形都变了，猫也因此可能被放出来）
+          let fired2 = cur.fired;
+          if (hasTrig) {
+            const hit = firesAt(to).filter((x) => cur.fired.indexOf(x) < 0);
+            if (hit.length) {
+              fired2 = cur.fired.concat(hit);
+              curWalls = wallsForFired(fired2);
+            }
+          }
+          const cs2 = catsNext(cur.cs, to, cur.ph, n.dir, nb);
+          if (cs2.some((c) => eq(c, to))) continue;
+          const ph2 = (cur.ph + 1) % phaseCount;
+          const k2 = key(to) + '|' + catsKey(cs2) + '|' + bKey(nb) + '|' + ph2 + '|' + fKey(fired2);
+          if (prev.has(k2)) continue;
+          prev.set(k2, { key: ck, dir: n.dir });
+          queue.push({ m: to, cs: cs2, bs: nb, ph: ph2, fired: fired2 });
+        }
+      }
+      return { ok: false, len: Infinity, steps: [] };
+    }
+
+    // 关卡是否有机关（UI 与测试用）
+    const hasTriggers = () => triggers.length > 0;
+
+    return {
+      W, H, hole: holes[0], holes, walls, portals, cats: startCats, catPatterns, phaseCount, boxes: startBoxes,
+      triggers, hasTriggers, firesAt, wallsForFired, setFired, getFired,
+      canStep, neighbors, catNext, catNextOne, catsNext, catsNextDetail, mouseStep, solve, bfsFrom, isHole,
+    };
+  }
+
+  const LEVELS = [
+{
+      id: 1, name: '照面',
+      chapter: '第 1 章 · 学会逃',
+      // v0.15.0 新手教程重做：鼠 (2,4) 与猫 (2,1) 同列、猫在上方，洞口在左侧 (0,2)。
+      // 这样鼠第一步向上（U）时，猫必然从 (2,1) 走到 (2,2)——同一列上直直逼近一格，
+      // 玩家一眼就能看懂「猫是朝我现在的位子来的」。par 4、3 条最短解、首步全通。
+      W: 5, H: 5, mouse: [2, 4], cat: [2, 1], hole: [0, 2],
+      fences: [],
+      par: 4, diff: 1, autoTutorial: true, catMode: 'direct', guideArrow: true,
+      tip: '用方向键或点击相邻格移动老鼠。走一步，猫就朝你现在的位子挪一格。',
+      // 分阶段教学：kinds 依次为 move（学移动）→ cat（看猫追）→ free（自己验证）
+      tutorialStages: ['move', 'cat', 'free'],
+      tutorial: {
+        title: '移动老鼠',
+        lines: [
+          '你是老鼠 🐭，目标是走到洞 🕳️ 里。',
+          '用键盘方向键，或点击老鼠相邻的格子，让老鼠移动一步。',
+          '两种方式都行，随时可以用。',
+        ],
+      },
+    },
+{
+      id: 2, name: '绕后',
+      chapter: '第 1 章 · 学会逃',
+      W: 5, H: 5, mouse: [0, 3], cat: [4, 0], hole: [4, 2],
+      fences: ['2,1|3,1', '2,2|3,2', '2,3|3,3'],
+      par: 9, diff: 1, catMode: 'direct', tutorialArrows: true,
+      tip: '墙上有两个缺口。猫会选离自己近的那个，你走另一个。',
+      tutorial: {
+        title: '读猫：它会跟着你',
+        lines: [
+          '这关第一次出现「长墙 + 两个缺口」。',
+          '猫会朝你直线追，并选择离自己更近的缺口。',
+          '先看猫在哪一侧，再走它不去的那一个缺口。',
+          '落子后箭头会标出猫刚刚走的方向。',
+        ],
+      },
+    },
+{
+      id: 3, name: '栏杆后面',
+      chapter: '第 1 章 · 学会逃',
+      W: 5, H: 5, mouse: [0, 3], cat: [3, 1], hole: [4, 1],
+      fences: ['1,0|1,1', '3,0|3,1', '1,2|2,2'],
+      par: 8, diff: 1, catMode: 'direct', tutorialArrows: true,
+      tip: '猫不会踩洞——那是你的安全区。把它引到洞口附近，它会自己卡住。',
+      tutorial: {
+        title: '猫不会踩洞',
+        lines: [
+          '这条规则很重要：猫永远不会走进洞格 🕳️——那是老鼠的专属安全区。',
+          '看这关的结尾：你一路往上绕，猫从右边贴上来，最后一步它跟你并排停在洞口旁边。',
+          '它明明可以直接踏进那一格——但规则不让。它就卡在门口，眼睁睁看你消失。',
+          '记住这个位置：以后把猫「钉」在洞口旁边，它的追击线就断了。',
+        ],
+      },
+    },
+{
+      id: 4, name: '口袋',
+      chapter: '第 1 章 · 学会逃',
+      // v0.14.0：鼠从 (0,3) 移到 (1,2)、猫从 (2,3) 移到 (1,3)，解决「首步 D 即无解」的隐形死刑。
+      // 15 条最短解全部让猫在第 4~5 回合自己拐进 (1,1) 并卡住 7 回合，零折返，
+      // 且首步审计（no-instant-death）A 型 0 / B 型 0。
+      W: 5, H: 5, mouse: [1, 2], cat: [1, 3], hole: [4, 4],
+      fences: ['1,0|1,1', '1,1|1,2', '1,1|2,1'],
+      par: 11, diff: 1, catMode: 'direct',
+      tip: '左上角那个凹口是猫的死角——进去了就出不来。先把它引进去，再从上面一路向东、南下取洞。',
+    },
+{
+      id: 5, name: '两道窄门',
+      chapter: '第 1 章 · 学会逃',
+      // v0.15.4 重做：原图是「一道 3 段竖墙」，与 L2「绕后」结构完全同构（只差墙的 x 位置），
+      // 玩家连着玩会觉得是同一关。现在改成 6×5 的双墙 Z 字：第一道墙开口在下、
+      // 第二道墙开口在上，进洞前必须完成一次上下往返。
+      W: 6, H: 5, mouse: [0, 2], cat: [5, 4], hole: [5, 2],
+      fences: ['2,0|3,0', '2,1|3,1', '2,2|3,2', '2,3|3,3',
+        '4,1|5,1', '4,2|5,2', '4,3|5,3', '4,4|5,4'],
+      par: 13, diff: 1, catMode: 'direct',
+      tip: '两道墙的缺口一上一下，必须走一次 Z 字。猫在右下，别在第二道墙前停下。',
+    },
+{
+      id: 6, name: '反跑',
+      chapter: '第 1 章 · 学会逃',
+      W: 5, H: 5, mouse: [2, 0], cat: [3, 0], hole: [4, 0],
+      fences: ['0,2|1,2', '1,0|1,1', '2,0|3,0', '2,1|3,1', '2,3|2,4', '2,1|2,2', '0,3|1,3', '2,3|3,3', '4,3|4,4'],
+      par: 12, diff: 1, catMode: 'direct',
+      tip: '别急着过墙。先让猫跟到底部，再从底部的口穿过去。',
+    },
+{
+      id: 7, name: '双凹槽',
+      chapter: '第 1 章 · 学会逃',
+      // v0.15.4 重做：原图是「左下角一个小 L 口袋」，与 L6「口袋」结构同构（左右镜像）。
+      // 现在改成 6×6 双凹槽对称布局：左下与右上各有一个凹槽，中间十字隔断逼玩家选边；
+      // 猫在 (2,1) 卡在右上凹槽入口，鼠必须从左下绕上、再从上方一路向东。
+      W: 6, H: 6, mouse: [0, 5], cat: [2, 1], hole: [5, 0],
+      fences: ['0,3|1,3', '1,3|1,4', '4,1|5,1', '4,1|4,2',
+        '3,3|4,3', '3,3|3,4', '2,2|3,2'],
+      par: 12, diff: 1, catMode: 'direct',
+      tip: '两个凹槽一左下一右上。猫会先钻进右上那个——趁它出不来，贴左边往上走。',
+    },
+{
+      id: 8, name: '碎墙迷宫',
+      chapter: '第 1 章 · 学会逃',
+      W: 7, H: 7, mouse: [0, 5], cat: [5, 0], hole: [6, 0],
+      // 蜂窝错位短墙：每段都是孤立的 1 格边，横跨全图，不再挤在角落
+      fences: ['1,0|2,0', '4,0|5,0', '0,1|0,2', '2,1|3,1', '5,1|5,2', '1,2|2,2',
+        '6,2|6,3', '0,3|0,4', '3,3|4,3', '5,3|6,3', '2,4|3,4', '5,4|5,5',
+        '0,5|1,5', '4,5|4,6', '2,6|3,6', '5,6|6,6'],
+      par: 15, diff: 2, catMode: 'direct',
+      tip: '墙是一段一段错开的，没有一条直线通到底。猫只能一格一格跟着拐。',
+    },
+{
+      id: 9, name: '搬箱子',
+      chapter: '第 2 章 · 步步为营',
+      // v0.13.0：原来 28 条最短解里 16 条零推箱（猫 (2,2) 挡不住路，鼠从侧面绕就行），
+      // 推箱教学等于没教。现把猫挪到 (1,2)，并加 '2,3|3,3' 把右边缺口封死：
+      // 鼠只能把箱子从 (2,3) 推到 (2,2)，箱子正好卡在 (2,2)，猫被挡 9 回合。
+      // 实测 par 10，6 条最短解全部推箱 ≥1、全部出现「箱子挡猫」。
+      W: 5, H: 5, mouse: [2, 4], hole: [2, 0], cats: [[1, 2]], boxes: [[2, 3]],
+      fences: ['1,1|1,2', '1,2|1,3', '3,1|3,2', '3,2|3,3', '2,3|3,3'],
+      par: 10, diff: 1, autoTutorial: true, guideSingle: true, catMode: 'direct', guideArrow: true, tutorialArrows: true,
+      tip: '猫在左边等你。把箱子往上推一格，它就成了你和猫之间的一堵墙。',
+      tutorial: {
+        title: '箱子：推过去，挡住它',
+        lines: [
+          '场上出现了箱子 📦。老鼠走进箱子所在的格子，就会把它朝同一个方向推一格。',
+          '推箱子要满足：箱子前方是空地（没墙、没猫、没别的箱子、也不是洞口）。',
+          '对猫来说，箱子就是一堵墙——被挡住的猫会在原地干着急。',
+          '这一关：把箱子推到走廊中间，猫就永远追不上你，再慢慢走向洞口。',
+        ],
+      },
+    },
+{
+      id: 10, name: '门口的箱子',
+      chapter: '第 2 章 · 步步为营',
+      W: 6, H: 6, mouse: [5, 0], hole: [0, 0], cats: [[3, 3]], boxes: [[4, 3]],
+      fences: ['0,1|1,1', '2,0|2,1', '3,0|4,0', '4,1|4,2', '0,2|0,3',
+        '1,2|2,2', '3,2|4,2', '1,3|2,3', '5,3|5,4', '2,4|3,4',
+        '0,4|1,4', '4,4|4,5', '1,5|2,5', '3,5|4,5'],
+      par: 13, diff: 2, catMode: 'direct',
+      tip: '箱子挡在你和洞口之间，猫在中间等着。想进门，先把它挪开——但挪开的方向就是门。',
+    },
+{
+      id: 11, name: '箱塞',
+      chapter: '第 2 章 · 步步为营',
+      W: 6, H: 6, mouse: [5, 1], hole: [5, 2], cats: [[1, 3]], boxes: [[1, 1]],
+      fences: ['5,1|5,2', '4,2|5,2', '0,3|1,3', '1,3|2,3', '1,0|2,0', '2,5|3,5', '2,4|2,5', '4,2|4,3', '3,2|4,2', '2,2|2,3', '3,1|3,2'],
+      par: 17, diff: 3, catMode: 'direct',
+      tip: '要推很多次。每推一次都要重新读一遍猫的位置。',
+    },
+{
+      id: 12, name: '躲进门',
+      chapter: '第 2 章 · 步步为营',
+      // v0.14.0 重做：猫压在场地中线 (2,1)，正好卡住「沿上边直奔洞口」的直线。
+      // 门 (0,0) ↔ (4,2) 一进一出，把鼠先甩到右下，再从猫背后摸上去。
+      // par 10，9 条最短解，威胁 70%，去门无解，首步审计 A 0 / B 0。
+      W: 5, H: 5, mouse: [0, 4], cat: [2, 1], hole: [4, 0],
+      portals: [[[0, 0], [4, 2]]],
+      par: 10, diff: 2, autoTutorial: true, guideSingle: true, catMode: 'direct', guideArrow: true,
+      tip: '猫横在洞口前面，硬闯必死。踩左上那扇门，它会把你送到右下——从背后进洞。',
+      tutorial: {
+        title: '躲进门',
+        lines: [
+          '洞在右上，但猫就横在那儿。正面过不去。',
+          '踩门 (0,0) 会把你送到 (4,2)，正好在猫的背后。',
+          '门是你的逃生手段：猫挡路时，不要硬冲，换个入口。',
+        ],
+      },
+    },
+{
+      id: 13, name: '第一对门',
+      chapter: '第 2 章 · 步步为营',
+      // v0.14.0 重做：8x7，中间全高墙把场地对半劈开，唯一通路是传送门。
+      // 鼠在右下角，洞口在左上角；右半还被两道墙切成三段，走门之前得先绕过它们。
+      // par 11，8 条最短解，去门无解，首步审计 A 0 / B 0。
+      W: 8, H: 7, mouse: [7, 6], cat: [6, 0], hole: [0, 0],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5', '3,6|4,6',
+        '1,3|2,3', '1,1|2,1', '5,5|6,5', '5,2|6,2'],
+      portals: [[[4, 2], [2, 2]]],
+      par: 11, diff: 2, catMode: 'direct',
+      tip: '中间那堵墙没有缺口。两扇门相连——踩上去就穿墙，猫穿不过来。',
+      tutorial: {
+        title: '传送门',
+        lines: [
+          '中间一堵完整的墙，两边过不去。',
+          '踩到门 (4,2) 会立刻传送到 (2,2)，反过来也行。',
+          '猫永远进不了门——这是只有你能用的通道。',
+        ],
+      },
+    },
+{
+      id: 14, name: '两道门',
+      chapter: '第 2 章 · 步步为营',
+      W: 8, H: 8, mouse: [7, 4], cats: [[5, 6]], hole: [3, 7],
+      portals: [[[4, 2], [3, 3]], [[4, 1], [3, 2]]],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5',
+        '3,6|4,6', '3,7|4,7', '6,6|7,6', '6,1|7,1', '6,7|7,7'],
+      par: 13, diff: 2, catMode: 'direct',
+      tip: '两道门连着同一边，一扇进一扇出。洞在左下角，右侧只有一条窄缝能绕过——选对门就不用走窄缝。',
+    },
+{
+      id: 15, name: '闸与猫',
+      chapter: '第 2 章 · 步步为营',
+      // v0.14.0 重做：真·闸 + 猫。洞 (1,2) 三面焊死（上/下/东全是永久墙），
+      // 唯一入口是西侧的闸 '0,2|1,2'，开关在 (3,2) —— 就在猫 (2,1) 眼皮底下。
+      // 踩开关那一刻猫也压过来，这就是「闸与猫」。
+      // par 9，2 条最短解，机关必需，首步审计 A 0 / B 0。
+      W: 5, H: 5, mouse: [4, 4], cat: [2, 1], hole: [1, 2],
+      fences: ['1,1|1,2', '1,2|1,3', '2,2|1,2', '0,2|1,2'],
+      triggers: [{ at: [3, 2], opens: ['0,2|1,2'] }],
+      par: 9, diff: 2, autoTutorial: true, catMode: 'direct', guideArrow: true,
+      tip: '洞口三面是墙，唯一的门锁着。开关就在猫脚边——踩完立刻走。',
+      tutorial: {
+        title: '闸与猫',
+        lines: [
+          '洞口只剩西边一道闸，踩开关才会开。',
+          '开关 (3,2) 紧挨着猫，猫会朝你压过来。',
+          '踩完马上从南边绕到西侧，别停在原地。',
+        ],
+      },
+    },
+{
+      id: 16, name: '开闸',
+      chapter: '第 2 章 · 步步为营',
+      W: 5, H: 5, mouse: [2, 0], cat: [3, 2], hole: [0, 4],
+      // v0.15.0 第 2 章教学关：洞口 (0,4) 在角落、只有两个入口，
+      // 两段闸把它们全封死 → 不去踩开关就根本进不了洞（去机关直接无解）。
+      // 开关 (2,4) 就在鼠起点正下方两格，第一眼能看见，教「先踩开关再进洞」。
+      fences: ['3,0|3,1', '3,1|3,2', '3,1|4,1', '3,2|4,2', '4,3|4,4', '0,3|0,4', '0,4|1,4'],
+      triggers: [{ at: [2, 4], opens: ['0,3|0,4', '0,4|1,4'] }],
+      par: 12, diff: 2, catMode: 'direct',
+      tip: '洞被两道闸封死了。踩下金色开关，全场的闸会一起塌。',
+      tutorial: {
+        title: '机关：踩开关，拆闸',
+        lines: [
+          '洞口前立着两道闸，直接走过去是撞墙。',
+          '场上有金色开关 —— 老鼠踩上去，闸就永久塌掉。',
+          '猫踩开关没用，箱子压上去也没用：只有你能开。',
+          '这也是后面所有机关关的规则。',
+        ],
+      },
+    },
+{
+      id: 17, name: '代价',
+      chapter: '第 2 章 · 步步为营',
+      W: 5, H: 5, mouse: [2, 0], cat: [0, 2], hole: [0, 4],
+      // 闸仍然封死洞口两入口，但开关被搬到右下 (3,4) ——
+      // 鼠必须横穿全场绕到最远角踩开关，再折回左上进洞。「代价」就是这段绕路。
+      // 开关若放 (4,3)/(4,4) 会因猫的巡逻线彻底无解（已实测），(3,4) 是可持续的最远点。
+      fences: ['3,1|4,1', '3,3|4,3', '3,4|4,4', '0,3|0,4', '0,4|1,4'],
+      triggers: [{ at: [3, 4], opens: ['0,3|0,4', '0,4|1,4'] }],
+      par: 14, diff: 3, catMode: 'direct',
+      tip: '开关在场地另一头。算清楚：绕这一段，猫会逼近多少格。',
+    },
+{
+      id: 18, name: '闸后',
+      chapter: '第 2 章 · 步步为营',
+      // v0.14.0 重做：真·闸后。洞 (0,0) 的南入口 '0,0|0,1' 焊成永久墙，
+      // 唯一入口 '1,0|0,0' 是一道闸，开关在 (1,4) —— 在场地中段，猫从西南角压上来。
+      // 必须先横穿半个场地踩开关，再折回西北角进洞，全程在猫的斜线上。
+      // par 12，4 条最短解，机关必需，首步审计 A 0 / B 0。
+      W: 6, H: 6, mouse: [5, 1], cat: [0, 5], hole: [0, 0],
+      fences: ['0,0|0,1', '1,0|0,0'],
+      triggers: [{ at: [1, 4], opens: ['1,0|0,0'] }],
+      par: 12, diff: 3, catMode: 'direct',
+      tip: '洞口只有东边一道闸，开关在左下。踩完要折回左上——猫正好从那个方向来。',
+      tutorial: {
+        title: '闸后',
+        lines: [
+          '洞在左上角，南入口是死墙，只能从东边那道闸进。',
+          '开关 (1,4) 在场地中段偏左，踩下去闸才开。',
+          '猫在左下角往上压，折回时别和它撞在一条线上。',
+        ],
+      },
+    },
+{
+      id: 19, name: '转接门',
+      chapter: '第 2 章 · 步步为营',
+      W: 8, H: 8, mouse: [1, 4], cat: [6, 4], hole: [7, 7],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5', '3,6|4,6', '3,7|4,7',
+        '4,1|5,1', '5,3|5,4', '7,5|7,6', '4,1|4,2', '5,6|6,6', '4,2|4,3', '2,0|3,0', '3,6|3,7'],
+      par: 14, diff: 2, catMode: 'direct', tutorialArrows: true,
+      portals: [[[1, 2], [6, 2]]],
+      tip: '中间的墙没有门。但那两个发光的旋涡——老鼠能穿过去，猫不能。',
+    },
+{
+      id: 20, name: '双箱',
+      chapter: '第 2 章 · 步步为营',
+      // v0.15.4：本关是「两只箱子」机制首次出现（箱①是 L3），补教学 + 金色路线。
+      W: 8, H: 8, mouse: [6, 1], cat: [4, 3], hole: [0, 6],
+      boxes: [[6, 5], [6, 2]], portals: [[[4, 7], [3, 7]]],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5',
+        '3,6|4,6', '3,7|4,7', '6,5|7,5', '6,4|7,4', '6,6|7,6',
+        '1,4|2,4', '1,6|2,6', '0,2|1,2'],
+      par: 14, diff: 2, catMode: 'direct', tip: '两只箱子把右半切成一条窄廊，门在最下面。先把挡路的箱子推开，再穿门去左下角。',
+      tutorial: {
+        title: '两只箱子：先后顺序有讲究',
+        lines: [
+          '场上第一次出现两只箱子 📦📦。推错一只，另一只可能就把自己堵死了。',
+          '箱子只能推、不能拉，所以「先推哪个」比「往哪推」更重要。',
+          '金色箭头给出的顺序是：先推能让你往前走的那只，另一只留到最后处理。',
+        ],
+      },
+    },
+{
+      id: 21, name: '门与洞',
+      chapter: '第 2 章 · 步步为营',
+      // v0.14.0 重做：中间一道全高墙把场地劈成两半，门是唯一通路。
+      // 门后有两个洞：(3,0) 上去就到，(0,0) 还得往左横穿。
+      // 猫在右半盯着你，先钻进左半才有资格挑洞——挑错了多走 3 步，猫就摸到门口了。
+      // par 13（走 (3,0)）/ 16（走 (0,0)），8 条最短解，去门无解，首步审计 A 0 / B 0。
+      W: 8, H: 8, mouse: [7, 6], cat: [5, 7], hole: [0, 0], holes: [[0, 0], [3, 0]],
+      portals: [[[4, 6], [3, 6]]],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5',
+        '3,6|4,6', '3,7|4,7',
+        '1,3|2,3', '2,3|3,3', '4,3|5,3', '4,2|5,2', '5,5|6,5', '5,1|6,1', '6,6|7,6'],
+      par: 13, diff: 2, catMode: 'direct', tip: '墙把场地劈成两半，门是唯一的缝。钻过去以后有两条路进洞——挑近的那个，猫就在你身后。',
+      tutorial: {
+        title: '门后的两个洞',
+        lines: [
+          '整根柱子从上贯到底，绕不过去。中间那对旋涡是唯一的通道。',
+          '过去之后有两个洞：(3,0) 一抬头就到，(0,0) 还要往左横穿半张图。',
+          '选远的那条不会立刻死，但猫会顺着门跟过来——省下来的每一步都是活的余地。',
+        ],
+      },
+    },
+{
+      id: 22, name: '门与闸',
+      chapter: '第 2 章 · 步步为营',
+      // v0.14.0 重做：门 + 闸双机制叠加。洞 (3,7) 三面焊死，唯一入口是闸门；
+      // 开关 (2,5) 在左半中部，得先穿门、横穿、再折回洞边——路线是三段折线。
+      // par 18，8 条最短解，去门无解、去闸无解，首步审计 A 0 / B 0。
+      W: 8, H: 8, mouse: [4, 4], cat: [7, 2], hole: [3, 7],
+      portals: [[[4, 2], [3, 2]]],
+      triggers: [{ at: [2, 5], opens: ['3,7|4,7'] }],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5',
+        '3,6|4,6', '3,7|4,7', '0,4|1,4', '2,7|3,7', '3,6|3,7'],
+      par: 18, diff: 3, catMode: 'direct',
+      tip: '洞三面焊死，只剩一道闸。开关在半场中部——穿门、踩开关、再折回洞口，一步都不能省。',
+      tutorial: {
+        title: '门 + 闸',
+        lines: [
+          '这一关两个新东西叠在一起用：门（穿墙）和闸（踩开关开栅栏）。',
+          '洞口被三面墙围住，第四面是闸。不踩开关，洞就是个画上去的圈。',
+          '开关在左半中部，所以路线天然是折线：进门 → 踩开关 → 回头进洞。',
+        ],
+      },
+    },
+{
+      id: 23, name: '三道闸',
+      chapter: '第 2 章 · 步步为营',
+      // v0.15.4 重做（用户指出「三道闸开一个就可以了」）：
+      // 旧版洞 (3,3) 四面各一道闸，踩任意一个就能进洞，另外两道纯摆设 —— 名不副实。
+      // 新版把洞口挪到 (3,5)，只有北面一条竖井 (3,1)→(3,5) 通向它，
+      // 竖井里串了 3 道闸：缺任何一道，路就断在中间 → 无解。
+      // 三个开关散在 (0,1)/(6,2)/(0,3)，鼠必须跑遍全场再回来下井。
+      // 实测：26 步，威胁 77%，缺任意一闸均无解，首步审计 A 0 / B 0。
+      W: 7, H: 7, mouse: [0, 0], cat: [3, 6], hole: [3, 5],
+      fences: [
+        // 洞口 (3,5) 东/西/南三面封死
+        '2,5|3,5', '3,5|4,5', '3,5|3,6',
+        // 竖井 x=3，y=1..4，每格左右封死
+        '2,1|3,1', '3,1|4,1', '2,2|3,2', '3,2|4,2',
+        '2,3|3,3', '3,3|4,3', '2,4|3,4', '3,4|4,4',
+        // 三道闸（竖井里的三段）
+        '3,1|3,2', '3,2|3,3', '3,3|3,4',
+        // 场地隔断：让鼠的绕行不是一条直线
+        '0,5|1,5', '5,5|6,5', '0,0|1,0',
+      ],
+      triggers: [
+        { at: [0, 1], opens: ['3,1|3,2'] },
+        { at: [6, 2], opens: ['3,2|3,3'] },
+        { at: [0, 3], opens: ['3,3|3,4'] },
+      ],
+      par: 26, diff: 4, catMode: 'direct',
+      tip: '洞口在竖井底下，井里横着三道闸。三个开关散在三个角落——少开一道，路就断在半路。',
+      tutorial: {
+        title: '三道闸',
+        lines: [
+          '洞在最下面，只有中间那条竖井能下去。',
+          '井里串着三道闸：(0,1) 开最上面那道，(6,2) 开中间那道，(0,3) 开最下面那道。',
+          '这三道必须全部打开——少一道就下不去。所以先跑遍场地把开关全踩了，再回井里。',
+        ],
+      },
+    },
+{
+      id: 24, name: '夹缝',
+      chapter: '第 3 章 · 四面楚歌',
+      // v0.15.4：本关是「双猫」机制首次出现，补上教学弹窗 + 金色路线箭头
+      // （用户要求：箱子/闸门/双猫首现时都要像第 1 关那样指示老鼠怎么走）。
+      W: 6, H: 6, mouse: [5, 1], cats: [[1, 2], [2, 1]], hole: [0, 4],
+      fences: ['0,4|1,4', '1,4|1,5', '1,3|1,4', '0,5|1,5', '1,3|2,3', '2,3|3,3', '0,4|0,5', '1,2|1,3', '3,2|3,3'],
+      par: 12, diff: 2, autoTutorial: true, catMode: 'direct', guideArrow: true,
+      tip: '场上第一次出现两只猫。它们各走各的，别只看离你近的那只。',
+      tutorial: {
+        title: '两只猫：威胁翻倍',
+        lines: [
+          '场上出现两只猫 🐱🐱。它们各自独立追你，不会互相让路。',
+          '靠近一只的「安全区」，可能正好是另一只的直线——两头都要看。',
+          '金色箭头指出的路能同时甩开两只，照着走一遍就懂节奏了。',
+        ],
+      },
+    },
+{
+      id: 25, name: '双笼',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 6, H: 6, mouse: [0, 3], cats: [[0, 0], [0, 2]], hole: [2, 0],
+      fences: ['4,2|4,3', '4,3|4,4', '3,2|4,2', '3,2|3,3', '2,3|3,3', '2,3|2,4', '2,2|2,3', '2,4|2,5', '4,1|4,2', '4,3|5,3', '4,1|5,1'],
+      par: 15, diff: 2, catMode: 'direct',
+      tip: '第一次关住猫不代表结束。继续走，它还会再追上来。',
+    },
+{
+      id: 26, name: '右侧长廊',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 6, H: 6, mouse: [3, 1], hole: [0, 4], cats: [[2, 4], [0, 2]],
+      fences: ['5,0|6,0', '5,1|6,1', '5,3|6,3', '5,4|6,4', '5,5|6,5', '4,2|5,2', '3,2|4,2', '3,3|4,3', '4,1|5,1', '2,1|2,2'],
+      par: 14, diff: 3, catMode: 'direct',
+      tip: '右侧一整条长廊被墙封成通道，两只猫一南一北。别进长廊——从左侧开阔地绕到洞口。',
+    },
+{
+      id: 27, name: '分头堵',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 6, H: 6, mouse: [5, 5], hole: [0, 0], cats: [[2, 1], [1, 4]],
+      // 上下两组平行短墙夹出中央走廊，与 L31 的蜂窝是两套完全不同的走法
+      fences: ['2,0|2,1', '3,0|3,1', '0,1|1,1', '4,1|5,1', '1,2|1,3', '4,2|4,3',
+        '0,3|0,4', '2,3|3,3', '5,3|5,4', '1,4|1,5', '3,4|4,4', '0,4|0,5',
+        '4,4|4,5'],
+      par: 16, diff: 3, catMode: 'direct',
+      tip: '两只猫一上一下分头包。中央走廊是唯一通道，走错边就被堵死。',
+    },
+{
+      id: 28, name: '排队',
+      chapter: '第 3 章 · 四面楚歌',
+      // v0.14.0：整关在 6×6 内重排——鼠 (5,5)、洞 (1,1)、双猫 (1,0)/(2,0)。
+      // 原布局鼠首步 U / R 会进入无解局面（隐形死刑）；现三种首步全部有解（A 型 0 / B 型 0）。
+      // 猫A (1,0) 先被 (2,1) 的拐角顶住，猫B (2,0) 紧贴其背 → 连续 5 回合 why='cat' 排队。
+      // 实测 par 14，4 条最短解 100% 出现互挡，折返 1。
+      W: 6, H: 7, mouse: [3, 1], hole: [1, 6], holes: [[1, 6], [0, 2]], cats: [[1, 1], [0, 6]],
+      fences: ['4,1|5,1', '4,5|5,5', '2,1|3,1', '1,2|2,2', '1,2|1,3', '2,5|2,6'],
+      par: 15, diff: 3, catMode: 'direct',
+      tip: '两个洞，两只猫，一只守一个。哪边的猫先被拉走，就从那边钻——选错边就是白跑一趟。',
+      tutorial: {
+        title: '两只猫',
+        lines: [
+          '场上第一次出现两只猫 🐱🐱，都朝你直线追。',
+          '两只猫不能站在同一格，也不会互相穿过——后猫被前猫挡住就停下。利用这一点把它们挤在窄道里。',
+        ],
+      },
+    },
+{
+      id: 29, name: '护送',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 6, H: 7, mouse: [3, 6], hole: [3, 0], cats: [[3, 1], [5, 0]], boxes: [[2, 5], [3, 2]],
+      fences: ['1,2|1,3', '1,3|1,4', '4,1|4,2', '4,2|4,3', '4,5|4,6', '3,3|3,4', '5,3|5,4', '0,4|0,5'],
+      par: 14, diff: 3, catMode: 'direct',
+      tip: '两只猫一前一后夹在出口这条线上。推箱子堵住追兵，再从中路挤进去。',
+    },
+{
+      id: 30, name: '笼中之王',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 6, H: 7, mouse: [1, 4], hole: [4, 6], holes: [[4, 6], [5, 0]],
+      cats: [[3, 2], [4, 1]],
+      fences: ['4,0|5,0', '4,1|5,1', '4,3|5,3', '3,5|4,5', '1,5|2,5', '0,4|1,4'],
+      par: 16, diff: 3, catMode: 'direct',
+      tip: '两只猫卡在中间那只过道里，一前一后。两个洞一上一下——它们只能守住一个。',
+    },
+{
+      id: 31, name: '错身',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 7, H: 6, mouse: [5, 0], hole: [2, 1], cats: [[4, 4], [3, 2]],
+      portals: [[[6, 4], [3, 4]]],
+      fences: ['5,1|6,1', '5,4|6,4', '3,0|4,0', '4,1|5,1', '2,4|3,4', '1,2|2,2', '1,4|2,4'],
+      par: 15, diff: 3, catMode: 'direct',
+      tip: '两只猫一上一下夹住中场。踩右下那扇门钻到 (3,4)，从它们身后溜去左上角——门是唯一的缝。',
+    },
+{
+      id: 32, name: '让位',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 6, H: 7, mouse: [3, 4], hole: [0, 6], holes: [[0, 6], [1, 1]], cats: [[5, 1], [1, 2]],
+      fences: ['2,0|3,0', '4,5|5,5', '3,3|4,3', '5,3|5,4', '0,0|0,1'],
+      par: 15, diff: 3, catMode: 'direct', tutorialArrows: true, tutorialFree: true,
+      tip: '两只猫在上边一前一后。往角落引一步，它们自己会挤住。',
+      tutorial: {
+        title: '双猫互挡',
+        lines: [
+          '上边两只猫排成一列：前猫被挡住时，后猫也过不去。',
+          '把猫引成一条纵队，再从另一侧绕走。',
+        ],
+      },
+    },
+{
+      id: 33, name: '贴脸追击',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 7, H: 7, mouse: [6, 6], cats: [[2, 1], [1, 0]], hole: [4, 1], catMode: 'direct', tutorialArrows: true,
+      fences: [
+        '0,1|0,2', '6,2|6,3', '0,4|0,5', '5,6|6,6',
+        '6,3|6,4', '1,2|2,2', '3,0|3,1', '2,2|2,3',
+      ],
+      par: 17, diff: 3,
+      tip: '最后一段路，它一步不落地贴着你。想甩开它是没戏的——你只能每一步都走对。',
+      tutorial: {
+        title: '贴脸追击：一步都不能错',
+        lines: [
+          '到这里已经没有新规则了：还是那只直线追你的猫，还是那些墙。',
+          '变的是距离——它几乎每一回合都贴在你身后一格 ⚠️。',
+          '所以别想着「先躲一下」。每一步都得算准：哪一格能走、走完它落在哪。',
+          '看这一关的结尾：你踏进洞口那一刻，它就在旁边一格。它的爪子已经抬起来了——可洞它进不去。',
+        ],
+      },
+    },
+{
+      id: 34, name: '双卡',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 7, H: 7, mouse: [5, 6], hole: [1, 1], cats: [[1, 6], [3, 3]],
+      portals: [[[3, 6], [6, 4]]],
+      fences: ['3,0|4,0', '2,1|3,1', '1,3|1,4', '6,0|6,1'],
+      par: 14, diff: 3, catMode: 'direct', tutorialArrows: true,
+      tip: '两只猫一南一中，门在右下。踩门会把你送到 (6,4)——从南边那只猫的侧后方穿过去。',
+      tutorial: {
+        title: '卡位',
+        lines: [
+          '两只猫夹在一条线上时，后一只会被前一只顶住。',
+          '别停在它们的缝里——那是唯一会被同时够到的地方。',
+        ],
+      },
+    },
+{
+      id: 35, name: '唯一一扇门',
+      chapter: '第 3 章 · 四面楚歌',
+      // v0.15.4 重做（用户指出「18 关不就一个门吗」）：
+      // 旧版叫「两对门」，但门 A (4,2)↔(2,2) 完全多余 —— 删掉它仍然 11 步可通，
+      // 玩家眼里实际只有门 B 在用，另一对纯装饰。
+      // 现在只留一对真正的门，改名叫「唯一一扇门」：墙劈开场地，它是唯一缝隙。
+      // 实测：11 步，去门即无解，首步审计 A 0 / B 0。
+      W: 7, H: 7, mouse: [6, 6], cats: [[6, 0], [5, 6]], hole: [0, 0],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5', '3,6|4,6',
+        '1,4|1,5', '2,1|2,2'],
+      portals: [[[4, 6], [1, 6]]],
+      par: 11, diff: 3, catMode: 'direct',
+      tip: '整根柱子从上贯到底，绕不过去。斜下方那道门是唯一的缝——猫进不去。',
+      tutorial: {
+        title: '唯一一扇门',
+        lines: [
+          '墙把场地劈成两半，没有缺口。',
+          '下面那道门是唯一的通路：踩上去，你会被送到墙的另一侧。',
+          '门只对你有效，猫永远进不去——它只能绕一整圈，你趁机进洞。',
+        ],
+      },
+    },
+{
+      id: 36, name: '猫之回廊',
+      chapter: '第 3 章 · 四面楚歌',
+      // v0.15.4 重做：原几何与 L30「两只都来了」完全同图（墙/鼠/猫/洞位置逐一相同），
+      // 相当于同一关玩两遍。改为 8×7 回字形：中心 3×2 实心块把场地劈出内圈走廊，
+      // 鼠从左下角出发，必须绕内芯才能到右上角的洞；三只猫分踞上沿与右下。
+      // par 17，4 条最短解，首步审计 A 0 / B 0，威胁 82%。
+      W: 8, H: 7, mouse: [0, 0], hole: [7, 6], cats: [[4, 0], [6, 0], [6, 6]],
+      fences: ['2,2|3,2', '3,2|4,2', '4,2|5,2', '2,3|3,3', '3,3|4,3', '4,3|5,3',
+        '2,2|2,3', '5,2|5,3', '1,0|2,0', '5,5|6,5'],
+      par: 17, diff: 3, guideSingle: true, catMode: 'direct', guideArrow: true,
+      tip: '中间那块是实心回廊，穿不过去。三只猫守在上沿和右下，绕内芯走才有活路。',
+      tutorial: {
+        title: '猫之回廊',
+        lines: [
+          '中间 3×2 是实心块，只能绕着走。',
+          '三只猫分别在上沿和右下角，它们会往你这边包。',
+          '别贴内芯走——贴外侧绕着跑，它们追不上转弯。',
+        ],
+      },
+    },
+{
+      id: 37, name: '双门连环',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 8, H: 8, mouse: [1, 3], cats: [[6, 5], [4, 1], [4, 6]], hole: [7, 7],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5', '3,6|4,6', '3,7|4,7'],
+      par: 10, diff: 3, catMode: 'direct',
+      portals: [[[2, 1], [7, 0]], [[1, 6], [6, 3]]],
+      tip: '三只猫、两扇门接力。右边没有安全区——门不只是逃生，还是把猫甩在身后的跳板。',
+      tutorial: {
+        title: '转接门',
+        lines: [
+          '发光的旋涡 ✦ 是转接门：老鼠踩上去会立刻传到对面那一个。',
+          '猫不敢进门——门格对它是禁地。这堵墙挡得住猫，挡不住你。',
+          '所以门有两用：逃出去，或者把猫整批甩在墙这一边。',
+          '这一关门有两对、猫有三只。想清楚先踩哪一扇，再决定往哪边跑。',
+        ],
+      },
+    },
+{
+      id: 38, name: '门与双猫',
+      chapter: '第 3 章 · 四面楚歌',
+      // v0.14.0 重做：全高墙 + 门，两只猫分工——一只在右半贴身追，一只蹲在洞口 (1,1) 边上。
+      // 门落在左半中部 (3,5)，穿过去还得往左上摸；洞口那只猫是你真正的门槛。
+      // par 16，3 条最短解，去门无解，首步审计 A 0 / B 0。
+      W: 8, H: 8, mouse: [7, 0], cats: [[5, 5], [0, 1]], hole: [1, 1],
+      portals: [[[4, 5], [3, 5]]],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5',
+        '3,6|4,6', '3,7|4,7', '6,4|7,4', '6,1|7,1', '0,4|1,4', '1,1|2,1'],
+      par: 16, diff: 3, catMode: 'direct',
+      tip: '一只猫贴着你的后背，另一只蹲在洞口。门只负责甩掉后面那只——洞口那只得你自己骗开。',
+    },
+{
+      id: 39, name: '连环笼',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 7, H: 7, mouse: [6, 2], cats: [[3, 1], [2, 3]], hole: [2, 0],
+      fences: ['5,2|6,2', '6,1|6,2', '5,2|5,3', '4,2|5,2', '4,2|4,3', '5,3|5,4', '3,3|4,3', '5,1|5,2', '4,1|5,1', '4,4|5,4', '4,1|4,2', '4,0|4,1'],
+      par: 24, diff: 4, catMode: 'direct',
+      tip: '两个笼子，两只猫。关住一只不够——另一只会在你收尾时贴上来。',
+    },
+{
+      id: 40, name: '箱阵',
+      chapter: '第 3 章 · 四面楚歌',
+      W: 7, H: 7, mouse: [2, 6], hole: [3, 0], cats: [[0, 1], [5, 1]], boxes: [[3, 5], [3, 3], [2, 4]],
+      fences: [
+        '2,1|2,2', '2,2|2,3', '2,3|2,4', '2,4|2,5',
+        '4,1|4,2', '4,2|4,3', '4,3|4,4', '4,4|4,5',
+        '0,3|1,3', '5,3|6,3', '0,1|1,1', '6,1|6,2', '6,2|6,3',
+      ],
+      par: 15, diff: 3, catMode: 'direct',
+      tip: '三条走廊，两只猫。中间那条被箱子堵住——推开它，还是绕远路？',
+    },
+{
+      id: 41, name: '两只都来了',
+      chapter: '第 4 章 · 险象环生',
+      W: 7, H: 6, mouse: [2, 1], hole: [4, 5], cats: [[5, 0], [6, 3]],
+      portals: [[[6, 0], [1, 5]]],
+      fences: ['0,0|1,0', '1,5|2,5', '2,4|3,4', '1,2|2,2', '2,0|3,0', '1,4|2,4'],
+      par: 16, diff: 4, catMode: 'direct', tutorialArrows: true,
+      tip: '两只猫同时追你。它们会互相挡路，先看清楚谁被谁堵住。猫不踩洞——别站在猫和洞之间。',
+    },
+{
+      id: 42, name: '双廊',
+      chapter: '第 4 章 · 险象环生',
+      W: 6, H: 6, mouse: [2, 5], hole: [5, 1], cats: [[4, 5], [5, 5]], boxes: [[3, 2]],
+      fences: ['3,0|4,0', '3,1|4,1', '2,3|3,3', '3,3|4,3', '3,4|4,4', '3,5|4,5', '0,1|1,1', '5,1|5,2', '1,3|2,3', '1,5|2,5'],
+      par: 19, diff: 4, catMode: 'direct',
+      tip: '两只猫守在出口下方。从上面的双廊绕过去，让它们在原地干等。',
+    },
+{
+      id: 43, name: '三重门',
+      chapter: '第 4 章 · 险象环生',
+      W: 8, H: 8, mouse: [4, 2], cat: [5, 7], hole: [2, 1],
+      boxes: [[5, 3]], portals: [[[4, 7], [3, 7]]],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5',
+        '3,6|4,6', '3,7|4,7', '0,4|1,4'],
+      par: 16, diff: 4, catMode: 'direct',
+      tip: '门在最下面，箱子卡在门和你之间。把它顶开一格，你才能落进左半。',
+    },
+{
+      id: 44, name: '大棋盘',
+      chapter: '第 4 章 · 险象环生',
+      W: 8, H: 8, mouse: [7, 0], cat: [5, 6], hole: [3, 2],
+      boxes: [[5, 1], [4, 3]], portals: [[[4, 7], [3, 7]]],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5',
+        '3,6|4,6', '3,7|4,7', '1,5|2,5', '0,4|1,4'],
+      par: 19, diff: 4, catMode: 'direct',
+      tip: '两只箱子堵在门后的走廊里：一只挡你，一只挡猫。先推挡路的那只，再踩门。',
+    },
+{
+      id: 45, name: '门与箱',
+      chapter: '第 4 章 · 险象环生',
+      // v0.14.0 重做：中间全高墙 + 门，门后是左半底的洞 (2,7)。
+      // 箱子就放在你和猫之间——推它一下（往上顶一格）正好把猫的路堵死，
+      // 然后你才能安心走到门边。去门无解、去箱无解，两样都是真的要用。
+      // par 15，6 条最短解，首步审计 A 0 / B 0。
+      W: 8, H: 8, mouse: [5, 6], cats: [[5, 2]], box: [5, 5], boxes: [[5, 5]],
+      hole: [2, 7], portals: [[[4, 1], [3, 1]]],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5',
+        '3,6|4,6', '3,7|4,7', '5,1|6,1', '2,4|3,4', '0,1|1,1'],
+      par: 15, diff: 4, catMode: 'direct',
+      tip: '箱子在你和猫中间：往上顶一格，它就成了墙。猫绕不过去，你趁这口气去踩门。',
+    },
+{
+      id: 46, name: '双闸',
+      chapter: '第 4 章 · 险象环生',
+      // v0.14.0 重做：章末综合（闸×2 + 箱×2）。洞 (6,6) 北面永久墙，
+      // 唯一通道是 '4,6→5,6→6,6' 这条走廊，里面串联两道闸（各有开关 (0,4)/(2,2)）。
+      // 箱子 ((0,3),(1,3)) 卡在左上通道口，不推箱根本走不出去。
+      // 去箱无解、去机关无解 —— 两类机制都真必需。par 18，10 条最短解，首步死 0。
+      W: 7, H: 7, mouse: [0, 0], cat: [5, 2], hole: [6, 6],
+      boxes: [[0, 3], [1, 3]],
+      fences: ['6,5|6,6', '4,6|5,6', '5,6|6,6'],
+      triggers: [
+        { at: [0, 4], opens: ['4,6|5,6'] },
+        { at: [2, 2], opens: ['5,6|6,6'] },
+      ],
+      par: 18, diff: 4, catMode: 'direct',
+      tip: '到洞口要连穿两道闸，两个开关在左上。两只箱子正好堵着出门的路——先推箱，再踩闸。',
+      tutorial: {
+        title: '双闸',
+        lines: [
+          '进洞的走廊上有两道闸，开关分别是 (0,4) 和 (2,2)。',
+          '箱子 (0,3)(1,3) 堵死了左上出口，必须先推开。',
+          '顺序很关键：推箱开路 → 踩 (2,2) 开洞门 → 踩 (0,4) 开前闸。',
+        ],
+      },
+    },
+{
+      id: 47, name: '密室',
+      chapter: '第 4 章 · 险象环生',
+      W: 8, H: 8, mouse: [7, 4], cats: [[1, 1], [1, 6]], hole: [4, 4], catMode: 'direct',
+      fences: [
+        '3,2|3,3', '4,2|4,3', '3,4|3,5', '4,4|4,5',
+        '2,3|3,3', '2,4|3,4', '4,3|5,3', '4,4|5,4',
+      ],
+      portals: [[[0, 6], [3, 3]]],
+      par: 17, diff: 4,
+      tip: '洞在中央密室里，四周封死，只有一扇门通进去。两只猫一左一右堵着门——你得抢在它们合拢之前穿过去。',
+    },
+{
+      id: 48, name: '门后伏兵',
+      chapter: '第 4 章 · 险象环生',
+      // v0.15.4 重做：原墙只有一条全高竖墙，与 L24「双门连环」几何完全同形（只是猫少一只）。
+      // 现在保留竖墙（保证门是唯一通路），并补上三处结构：
+      //   右侧 (6,5)(6,6)(7,6) 三面围出死角 → 延长落地后的路线；
+      //   左侧 (1,1|2,1)(2,3|3,3) 两道错位墙 → 起手必须先往上绕。
+      // 箱 (4,2) 卡在洞前窄道上，不推就得多绕两步。
+      // par 14，首步审计 A 0 / B 0，去门即无解，威胁 71%。
+      W: 8, H: 8, mouse: [1, 4], cats: [[5, 2], [6, 3]], hole: [7, 7],
+      boxes: [[4, 2]],
+      fences: ['3,0|4,0', '3,1|4,1', '3,2|4,2', '3,3|4,3', '3,4|4,4', '3,5|4,5', '3,6|4,6', '3,7|4,7',
+        '6,6|7,6', '6,5|7,5', '6,5|6,6', '1,1|2,1', '2,3|3,3'],
+      par: 14, diff: 4, catMode: 'direct',
+      portals: [[[1, 2], [6, 2]]],
+      tip: '门后有两只猫埋伏，箱子还堵着洞前的窄道。传送之前先想好落地往哪边跑。',
+    },
+{
+      id: 49, name: '迷宫',
+      chapter: '第 4 章 · 险象环生',
+      W: 7, H: 7, mouse: [0, 6], cats: [[2, 0], [5, 6]], hole: [5, 0],
+      boxes: [[2, 4]],
+      // 螺旋回廊：栅栏沿同心方框走，缺口错开 → 与 L20 的蜂窝完全不同的走法
+      fences: ['1,0|1,1', '2,0|2,1', '3,0|3,1', '5,0|5,1', '0,1|0,2', '4,1|4,2',
+        '6,1|6,2', '1,2|1,3', '3,2|3,3', '5,2|5,3', '0,3|0,4', '2,3|2,4',
+        '6,3|6,4', '1,4|1,5', '3,4|3,5', '4,4|4,5', '5,4|5,5', '2,5|2,6',
+        '4,5|4,6', '6,5|6,6'],
+      par: 21, diff: 4, catMode: 'direct',
+      tip: '一圈一圈绕进来。中间那只箱子卡住唯一的近路——推开它，或者被它拖住。',
+    },
+{
+      id: 50, name: '双猫合围',
+      chapter: '第 4 章 · 险象环生',
+      W: 8, H: 8, mouse: [0, 2], cats: [[2, 5], [1, 7]], hole: [3, 4], catMode: 'direct',
+      fences: [
+        '3,2|3,3', '4,2|4,3', '3,4|3,5', '4,4|4,5',
+        '2,3|3,3', '2,4|3,4', '4,3|5,3', '4,4|5,4', '3,3|3,4',
+        '0,1|0,2', '1,2|2,2', '6,1|6,2', '6,6|7,6',
+        '4,6|4,7', '3,0|3,1', '1,5|1,6', '6,3|6,4',
+        '7,5|7,6', '5,2|5,3', '1,0|2,0', '4,0|5,0', '6,5|6,6',
+      ],
+      portals: [[[7, 7], [3, 3]]],
+      par: 19, diff: 4,
+      tip: '两只猫一前一后堵在左下角，队形一卡就是五回合。趁它们动不了，从右下角绕到传送门，直接落进洞口的密格里。',
+    },
+{
+      id: 51, name: '左右手',
+      chapter: '第 5 章 · 终局',
+      W: 6, H: 6, mouse: [4, 5], hole: [0, 1], cats: [[1, 2], [3, 0]], boxes: [[2, 0]],
+      // 蜂窝错位墙铺满全图：比 L30（6×6 / 8 栏）更密，不能再比上一关小
+      fences: ['1,0|2,0', '3,0|4,0', '0,1|0,2', '2,1|3,1', '4,1|5,1', '1,2|2,2',
+        '4,2|5,2', '0,3|1,3', '3,3|4,3', '5,3|5,4', '1,4|2,4', '3,4|4,4',
+        '0,5|1,5', '2,5|3,5', '4,5|5,5'],
+      par: 24, diff: 5, catMode: 'direct',
+      tip: '两只猫一左一右分散着来。墙把中间切碎了，先看清哪边能连成一条路。',
+    },
+{
+      id: 52, name: '绕箱而行',
+      chapter: '第 5 章 · 终局',
+      W: 5, H: 7, mouse: [3, 3], hole: [2, 0], cats: [[4, 1], [2, 6], [3, 0]], boxes: [[3, 5]],
+      fences: ['2,0|2,1', '1,1|1,2', '3,3|3,4', '4,2|4,3', '0,4|0,5', '2,5|2,6', '1,5|1,6', '3,0|3,1'],
+      par: 24, diff: 5, catMode: 'direct',
+      tip: '错位的短墙把场地切成斜向的缝隙。箱子推上去，猫就得从另一端绕一整圈。',
+    },
+{
+      id: 53, name: '看门人',
+      chapter: '第 5 章 · 终局',
+      W: 5, H: 7, mouse: [0, 6], hole: [2, 0], cats: [[0, 1], [4, 1], [3, 6]], boxes: [[2, 5]],
+      fences: ['1,0|1,1', '1,1|1,2', '1,4|1,5', '1,5|1,6', '3,1|3,2', '3,2|3,3', '3,3|3,4', '0,2|0,3', '4,4|4,5'],
+      par: 24, diff: 5, catMode: 'direct',
+      tip: '两只猫一左一右各守一条道，谁都不会离开自己那条。先看清哪边的缝更宽，再把箱子推到岔口堵住追来的那只。',
+    },
+{
+      id: 54, name: '瓮中捉鳖',
+      chapter: '第 5 章 · 终局',
+      W: 7, H: 7, mouse: [0, 1], hole: [6, 6], catMode: 'direct',
+      cats: [[5, 3], [1, 4], [4, 6]],
+      portals: [[[5, 5], [4, 3]]],
+      boxes: [[2, 1]],
+      fences: [
+        '5,4|5,5', '6,4|6,5', '4,5|5,5', '4,6|5,6',
+        '1,0|1,1', '1,2|1,3', '4,4|5,4', '2,6|3,6',
+      ],
+      par: 14, diff: 5,
+      tip: '右下角是四面封死的密室，只有传送门能进去。三只猫从三个方向压过来——先把箱子一路推过去，卡住它们的队形，再从传送门落进密室。',
+    },
+{
+      id: 55, name: '最后一扇门',
+      chapter: '第 5 章 · 终局',
+      // v0.15.0 收官重做：8×8，右下 2×2 密室四面封死，唯一入口是传送门；
+      // 三只猫从左上压来，箱子 (2,4) 必须推开才能打通走廊。
+      // 去门无解、去箱无解、par 20、4 条最短解、首步审计 A 0 / B 0。
+      W: 8, H: 8, mouse: [1, 2], hole: [6, 6],
+      cats: [[3, 0], [6, 5], [6, 1]],
+      boxes: [[2, 4]],
+      portals: [[[5, 1], [6, 7]]],
+      fences: ['6,5|6,6', '5,6|6,6', '7,5|7,6', '5,7|6,7',
+        '0,2|1,2', '1,2|2,2', '2,2|3,2', '3,2|4,2',
+        '0,6|1,6', '1,6|2,6', '2,6|3,6', '3,6|4,6',
+        '4,2|5,2', '5,2|6,2', '6,2|7,2',
+        '5,1|5,2', '5,2|5,3', '5,3|5,4'],
+      par: 20, diff: 5, catMode: 'direct',
+      tip: '右下那间屋子四面都是墙，只有传送门能进去。三只猫已经分好了位置——把箱子推开，打通那条走廊，再踩门收尾。',
+    },
+{
+      id: 56, name: '三层落闸',
+      chapter: '第 5 章 · 终局',
+      W: 10, H: 10, mouse: [0, 0], hole: [4, 4], cats: [[3, 6], [8, 8]], catMode: 'direct', tutorialArrows: true,
+      // 栅栏做成形状：三圈同心方环，像三道绕着中心的闸门。
+      // ── 外环（1..8 的外框），入口 (1,4)→(0,4) 常开，鼠才能进去
+      fences: [
+        // 外环：左右两侧 + 上下两侧，只把 (0,4)|(1,4) 留空
+        '0,1|1,1', '0,2|1,2', '0,3|1,3', '0,5|1,5', '0,6|1,6', '0,7|1,7', '0,8|1,8',
+        '8,1|9,1', '8,2|9,2', '8,3|9,3', '8,4|9,4', '8,5|9,5', '8,6|9,6', '8,7|9,7', '8,8|9,8',
+        '1,0|1,1', '2,0|2,1', '3,0|3,1', '4,0|4,1', '5,0|5,1', '6,0|6,1', '7,0|7,1', '8,0|8,1',
+        '1,8|1,9', '2,8|2,9', '3,8|3,9', '4,8|4,9', '5,8|5,9', '6,8|6,9', '7,8|7,9', '8,8|8,9',
+        // 中环（3..6 的外框），入口 (6,4)|(7,4) 焊住，留给机关 1
+        '2,3|3,3', '2,4|3,4', '2,5|3,5', '2,6|3,6',
+        '6,3|7,3', '6,4|7,4', '6,5|7,5', '6,6|7,6',
+        '3,2|3,3', '4,2|4,3', '5,2|5,3', '6,2|6,3',
+        '3,6|3,7', '4,6|4,7', '5,6|5,7', '6,6|6,7',
+        // 内环（4..5 的外框）：左 3|4、右 5|6、上 3|4、下 5|6，入口 (4,3)|(4,4) 焊住，留给机关 2
+        '3,4|4,4', '3,5|4,5',
+        '5,4|6,4', '5,5|6,5',
+        '4,3|4,4', '5,3|5,4',
+        '4,5|4,6', '5,5|5,6',
+        // ── 会塌：猫 A 的铁笼（(3,6) 是中环左下角，下/左由中环本体封；补上/右两面）
+        '3,5|3,6', '3,6|4,6',
+        // ── 会塌：猫 B 的铁笼（(8,8) 在外环右下角，下/右由外环本体封；补上/左两面）
+        '7,8|8,8', '8,7|8,8',
+      ],
+      triggers: [
+        // T1：外环带最深处 (1,7) → 打开中环入口 + 放猫 A
+        { at: [1, 7], opens: ['6,4|7,4', '3,5|3,6', '3,6|4,6'] },
+        // T2：中环带 (3,4) → 打开内环入口 + 放猫 B
+        { at: [3, 4], opens: ['4,3|4,4', '7,8|8,8', '8,7|8,8'] },
+      ],
+      par: 48, diff: 5,
+      tip: '三圈铁闸围着中间的洞，每一圈都要先踩开关才开。开关同时在放猫——你开一道闸，就多一只猫从你走过的路追上来。',
+      tutorial: {
+        title: '三层落闸：最后一关',
+        lines: [
+          '洞里外绕了三圈铁闸 🔒，像三堵围死你的墙——每圈都只有一个缺口，而缺口是焊住的。',
+          '先沿着最外一圈跑：左下角的圆盘是第一个开关。踩下去，第二圈的缺口开了，同时一只猫的铁笼塌了。',
+          '第二圈里还有第二个开关。它开第三圈，也放出第二只猫。',
+          '两只猫都只能沿着你已经走过的路追进来——所以你越往前走，它们离你越近 ⚠️。',
+          '最后十几步会一直贴着你走。别停：洞在最中间，一圈一圈收进去就赢了。',
+        ],
+      },
+    }
+  ];
+
+  g.OmgCatEngine = { DIRS, key, eq, edgeKey, makeLevel, LEVELS };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+(function () {
+  'use strict';
+
+  var E = window.OmgCatEngine;
+  // 引擎没加载到（最常见原因：只把这个 html 文件发出去了，没带上同目录的 engine.js）。
+  // 之前这里会直接抛 TypeError，页面框架还在但棋盘一片空白，玩家完全看不出发生了什么。
+  if (!E || !E.LEVELS || !E.LEVELS.length) {
+    document.documentElement.innerHTML =
+      '<head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
+      '<title>OMG Cat · 需要完整文件</title></head>' +
+      '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;' +
+      'background:#f3e7d3;color:#3a2b22;font-family:-apple-system,BlinkMacSystemFont,\'PingFang SC\',\'Microsoft YaHei\',sans-serif;' +
+      'padding:24px;box-sizing:border-box">' +
+      '<div style="max-width:420px;background:#fffaf1;border-radius:18px;padding:26px 22px;' +
+      'box-shadow:0 20px 50px -20px rgba(85,45,15,.4);line-height:1.65">' +
+      '<h1 style="margin:0 0 10px;font-size:20px">这个文件少了一半</h1>' +
+      '<p style="margin:0 0 14px;font-size:14px;color:#8a7664">' +
+      '游戏页面加载到了，但规则引擎 <code style="background:#f0e1ca;padding:1px 5px;border-radius:4px">engine.js</code> 没找到。' +
+      '经常是因为只发了一个 html 文件出去。</p>' +
+      '<p style="margin:0 0 8px;font-size:14px;font-weight:700">怎么修：</p>' +
+      '<ul style="margin:0 0 14px;padding-left:20px;font-size:14px;color:#5b4a3d">' +
+      '<li>把 <b>game.html 和 engine.js 两个文件放在同一个文件夹</b>里，再打开 game.html</li>' +
+      '<li>或者直接用 <b>game-standalone.html</b>（单文件版，发给别人也能玩）</li>' +
+      '</ul>' +
+      '<p style="margin:0;font-size:12.5px;color:#8a7664">' +
+      '如果你是从聊天软件里点开的：请让对方发单文件版，或把两个文件打成一个压缩包。</p>' +
+      '</div></body>';
+    return;
+  }
+
+  var LEVELS = E.LEVELS;
+  var boardEl = document.getElementById('board');
+  var levelNameEl = document.getElementById('levelName');
+  var statsEl = document.getElementById('stats');
+  var tipEl = document.getElementById('tip');
+  var hintLineEl = document.getElementById('hintLine');
+  var undoBtn = document.getElementById('undoBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var hintBtn = document.getElementById('hintBtn');
+  var soundBtn = document.getElementById('soundBtn');
+  var overlay = document.getElementById('overlay');
+  var ovTitle = document.getElementById('ovTitle');
+  var finaleEl = document.getElementById('finale');
+  var finaleFace = document.getElementById('finaleFace');
+  var ovText = document.getElementById('ovText');
+  var ovStars = document.getElementById('ovStars');
+  var ovUndo = document.getElementById('ovUndo');
+  var ovRetry = document.getElementById('ovRetry');
+  var ovPick = document.getElementById('ovPick');
+  var ovNext = document.getElementById('ovNext');
+  var levelBtn = document.getElementById('levelBtn');
+  var picker = document.getElementById('picker');
+  var pickerClose = document.getElementById('pickerClose');
+  var pickerBody = document.getElementById('pickerBody');
+  var pickerStats = document.getElementById('pickerStats');
+  var pickerReset = document.getElementById('pickerReset');
+  var tutorialEl = document.getElementById('tutorial');
+  var tutTitle = document.getElementById('tutTitle');
+  var tutBody = document.getElementById('tutBody');
+  var tutClose = document.getElementById('tutClose');
+  var tutOk = document.getElementById('tutOk');
+
+  var HAS_LV_PARAM = /[?&]lv=\d+/.test(location.search);
+  // ?lv= 直达时第一次不弹教学（玩家是有意跳关的），但从这之后正常弹
+  var SUPPRESS_TUT_ONCE = HAS_LV_PARAM;
+  var IS_TOUCH = !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+  if (/[?&]touch=1/.test(location.search)) IS_TOUCH = true;
+  if (/[?&]touch=0/.test(location.search)) IS_TOUCH = false;
+
+  // ---- 设置（音乐 / 触屏操作模式 / 振动）----
+  var SETTINGS_KEY = 'omgcat.settings.v1';
+  var settings = { music: false, tapMove: true, buzz: true };
+  try {
+    var savedS = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+    if (savedS && typeof savedS === 'object') {
+      if (typeof savedS.music === 'boolean') settings.music = savedS.music;
+      if (typeof savedS.tapMove === 'boolean') settings.tapMove = savedS.tapMove;
+      if (typeof savedS.buzz === 'boolean') settings.buzz = savedS.buzz;
+    }
+  } catch (e) { /* 损坏则用默认 */ }
+  // ?touch=1 强制两段式（老玩家习惯）；否则按设置里的 tapMove 决定
+  var TWO_STEP = /[?&]touch=1/.test(location.search) ? true : (IS_TOUCH && !settings.tapMove);
+
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
+  }
+
+  var DEFAULT_HINT = IS_TOUCH
+    ? (TWO_STEP ? '点一下预览，再点一下确认 · 或者滑动直接走' : '点格子直接走 · 滑动也行')
+    : '方向键直接走 · 悬停看猫的下一步 · Z 撤销';
+
+  var levelIndex = 0;
+  var level = LEVELS[0];
+  var lv = E.makeLevel(level);
+  // cs = 所有猫的位置；phase = 猫的节奏相位（多猫节奏不同步时用）
+  var state = { m: [0, 0], cs: [[0, 0]], bs: [], ph: 0, moves: 0, lastDir: null, history: [], done: false, stuckCats: [] };
+  var cells = [];
+  var hover = null;
+  var armed = null;
+  var fenceEls = {};        // 边键 → 栅栏 DOM（机关倒塌用）
+  var cells_trig = {};      // 机关下标 → 开关 DOM
+  var firedTriggers = [];   // 已踩下的机关下标（存档进 history，撤销可还原）
+  var hintCell = null;
+  var hintTimer = 0;
+  var lineTimer = 0;
+  var lineStickyUntil = 0;
+  var swipeStart = null;
+  var suppressClickUntil = 0;
+  // ===== 分阶段新手教学（仅 level.tutorialStages 存在时启用，目前只有 L1）=====
+  // stageIdx: 当前阶段下标（0=move 学移动 / 1=cat 看猫追 / 2=free 自己验证）
+  // 设计原则：不改猫 AI、不改移动规则，只做「提示文案 + 合法格高亮 + 观察点标定」三件事。
+  var tut = { on: false, idx: 0, movedOnce: false };
+
+  var muted = false;
+  var actx = null;
+  var seenBlockedTip = false; // 猫被卡住的气泡首次提示（每次会话一次）
+  // 无解横幅拟人化台词（用户反馈 #8）：老鼠慌张 / 猫得意，随机轮换
+  var MOUSE_DEAD_QUOTES = [
+    '完了完了……这下真的回不去了',
+    '洞口在哪儿？我怎么看不到了……',
+    '呜……爪子的影子盖过来了',
+    '别慌别慌……可是真的慌了',
+  ];
+  var CAT_WIN_QUOTES = [
+    '你跑不掉的，小家伙',
+    '这盘棋从我出生那天就赢了',
+    '爪子已经张开了，还挣扎吗？',
+    '无路可走了吧？我早就算到了',
+  ];
+  var STORAGE_KEY = 'omgcat.progress.v1';
+  var TUT_KEY = 'omgcat.tutorial.v1';
+  // v0.11 章内重排：旧关卡 id → 新关卡 id（一次性迁移，v1 存档无 remap 字段时执行）
+  var REMAP_V011 = { 1:1,2:3,3:4,4:9,5:8,6:2,7:7,8:5,9:6,10:10,11:11,12:15,13:14,14:13,15:12,16:18,17:19,18:16,19:17,20:20,21:22,22:25,23:24,24:21,25:23,26:26,27:28,28:27,29:29,30:30,31:35,32:34,33:31,34:32,35:37,36:33,37:36,38:38,39:40,40:43,41:39,42:44,43:45,44:41,45:42,46:46,47:47,48:48,49:49,50:50,51:51,52:52,53:53,54:54,55:55,56:56 };
+  // v0.12 新插 L30「让位」：原 30..56 整体 +1 → 31..57
+  var REMAP_V012 = { 30:31,31:32,32:33,33:34,34:35,35:36,36:37,37:38,38:39,39:40,40:41,41:42,42:43,43:44,44:45,45:46,46:47,47:48,48:49,49:50,50:51,51:52,52:53,53:54,54:55,55:56,56:57 };
+  // v0.12.6 章内按难度重排 + 重编号：旧 id → 顺序号（id 与数组下标从此一一对应）
+  var REMAP_V0126 = { 1:1,2:4,3:3,4:8,5:6,6:7,7:5,8:2,9:9,10:10,11:11,12:12,13:13,14:14,15:17,16:16,17:18,18:15,19:19,20:21,21:20,22:22,23:27,24:24,25:23,26:28,27:26,28:25,29:29,30:30,31:33,32:34,33:36,34:37,35:35,36:31,37:32,38:38,39:39,40:42,41:43,42:40,43:41,44:47,45:45,46:44,47:46,48:48,49:49,50:50,51:52,52:51,53:53,54:55,55:54,56:57,57:56 };
+  // v0.12.7 第 6/7 章终局重做 + 章内再排（v4 → v5）
+  var REMAP_V0127 = { 1:1,2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,11:11,12:12,13:14,14:15,15:16,16:17,17:13,18:19,19:18,20:20,21:21,22:22,23:26,24:23,25:24,26:25,27:27,28:28,29:29,30:36,31:31,32:32,33:30,34:33,35:34,36:38,37:35,38:37,39:39,40:40,41:45,42:41,43:42,44:43,45:44,46:46,47:47,48:49,49:52,50:48,51:50,52:51,53:53,54:54,55:55,56:56,57:57 };
+  // v0.12.8 L32「门口双岗」与 L33「分头堵」对调（前者是 7×7 par14，不该排在 5×5 par13 之前）
+  var REMAP_V0128 = { 32:33, 33:32 };
+  // v0.12.10 删两个双洞关 + 按「机制/难度/尺寸」重排：旧 v6 id → 新顺序号（共 56 关）
+  // 删掉：旧 49「双洞分家」、旧 52「双洞岔口」
+  var REMAP_V01210 = {"1":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"11":11,"12":12,"13":13,"14":14,"15":15,"16":16,"17":17,"18":18,"19":19,"20":20,"21":21,"22":22,"23":23,"24":24,"25":25,"26":26,"27":27,"28":28,"29":29,"30":30,"31":31,"32":32,"33":33,"34":34,"35":35,"36":36,"37":37,"38":38,"39":40,"40":43,"41":42,"42":41,"43":44,"44":46,"45":45,"46":49,"47":48,"48":50,"50":51,"51":52,"53":39,"54":47,"55":53,"56":54,"57":55,"58":56};
+  // v0.13 全 56 关按「六维难度」重排（Σ|Δ| 从 22.6 降到 2.2，末关改为全场最难的 L55「双猫合围」）
+  // 旧 v7 id → 新 id；这次 id 与数组下标重新一一对应，且教学关跟着机制首现关走
+  var REMAP_V013 = {1:1,2:2,3:3,4:4,5:9,6:6,7:7,8:19,9:12,10:16,11:48,12:10,13:5,14:52,15:31,16:41,17:26,18:28,19:45,20:14,21:34,22:17,23:51,24:35,25:29,26:22,27:11,28:40,29:15,30:8,31:53,32:36,33:20,34:21,35:46,36:42,37:37,38:54,39:44,40:13,41:38,42:23,43:30,44:47,45:32,46:18,47:33,48:25,49:27,50:43,51:39,52:24,53:49,54:50,55:56,56:55};
+  // v0.15.0 七章重设计阶段 A：按「每章一个主机制」重排 56 关并重新编号（id = 新位置）。
+  // 第 2 章「栏与闸」、第 6 章「三猫压境」是新主题；14「长廊」被用户点名移到第 1 章末。
+  // 旧 v8 id → 新 id（双射，56 个一一对应）。
+  var REMAP_V014 = {1:1,2:2,3:3,4:4,5:5,6:6,7:7,8:26,9:9,10:15,11:11,12:12,13:13,14:8,15:30,16:10,17:20,18:14,19:19,20:22,21:18,22:17,23:21,24:24,25:25,26:42,27:27,28:23,29:43,30:16,31:38,32:48,33:33,34:55,35:40,36:29,37:28,38:34,39:35,40:56,41:41,42:31,43:36,44:44,45:39,46:32,47:47,48:45,49:49,50:37,51:52,52:46,53:54,54:53,55:51,56:50};
+  // v0.15.4 全 56 关按「实测难度 raw 全局升序」重排（7 章 × 8 关，章内与章界全部严格单调递增）。
+  // 同时修正了机制层级：闸/箱(第2章) → 门(第3章) → 双猫(第4章) → 多洞(第5章) → 复合(第6章) → 终章。
+  // 旧 v9 id → 新 id（双射）。
+  var REMAP_V0154 = {1:1,2:4,3:5,4:2,5:8,6:6,7:7,8:9,9:14,10:24,11:40,12:13,13:3,14:25,15:21,16:46,17:12,18:28,19:10,20:20,21:41,22:33,23:23,24:31,25:34,26:29,27:35,28:38,29:26,30:43,31:37,32:22,33:11,34:19,35:50,36:17,37:45,38:42,39:44,40:18,41:30,42:16,43:36,44:32,45:27,46:15,47:55,48:54,49:51,50:47,51:53,52:39,53:49,54:52,55:48,56:56};
+  // v0.15.5 纯顺序重排（不改任何关卡内容）：章节结构改为 8 / 15 / 17 / 10 / 6，
+  // 第 1 章全纯墙、第 2 章箱门闸（L3 移入、L40 收官）、第 3 章全部双猫三猫（L9 移第 1 章、L24 提到第 2 章末）。
+  // 旧 v10 id → 新 id（双射）。
+  var REMAP_V0155 = {1:1,2:2,3:9,4:3,5:4,6:5,7:6,8:7,9:8,10:10,11:12,12:11,13:13,14:14,15:24,16:25,17:15,18:16,19:17,20:18,21:19,22:26,23:20,24:21,25:22,26:27,27:28,28:29,29:30,30:31,31:32,32:33,33:34,34:35,35:36,36:37,37:38,38:39,39:40,40:23,41:41,42:42,43:43,44:44,45:45,46:46,47:47,48:48,49:49,50:50,51:51,52:52,53:56,54:53,55:54,56:55};
+  // v0.16.0 二轮微调：门口的箱子/箱塞提到搬箱子后面（#10/#11），箱阵挪到连环笼前（#39），
+  // 中间那批关卡依次顺延；「终局」改名「双箱」。旧 v11 id → 新 id（双射）。
+  var REMAP_V0162 = {1:1,2:5,3:2,4:3,5:4,6:7,7:6,8:8,9:9,10:10,11:11,12:12,13:13,14:14,15:15,16:16,17:19,18:20,19:21,20:17,21:18,22:22,23:23,24:24,25:25,26:26,27:33,28:32,29:27,30:34,31:35,32:28,33:36,34:37,35:38,36:29,37:30,38:31,39:39,40:40,41:41,42:43,43:44,44:42,45:45,46:46,47:47,48:48,49:49,50:50,51:54,52:51,53:52,54:53,55:55,56:56};
+  var REMAP_V0161 = {1:1,2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:10,11:11,12:12,13:13,14:14,15:15,16:16,17:17,18:18,19:19,20:21,21:22,22:20,23:23,24:24,25:25,26:26,27:29,28:30,29:31,30:32,31:33,32:34,33:27,34:35,35:36,36:37,37:28,38:38,39:40,40:39,41:45,42:43,43:41,44:42,45:47,46:46,47:50,48:49,49:44,50:48,51:51,52:52,53:53,54:54,55:55,56:56};
+  var REMAP_V0160 = {1:1,2:2,3:3,4:4,5:5,6:6,7:7,8:8,9:9,10:12,11:13,12:14,13:15,14:16,15:17,16:18,17:10,18:19,19:20,20:21,21:22,22:11,23:23,24:24,25:25,26:26,27:27,28:28,29:29,30:30,31:31,32:32,33:33,34:34,35:35,36:39,37:36,38:37,39:38,40:40,41:41,42:42,43:43,44:44,45:45,46:46,47:47,48:48,49:49,50:50,51:51,52:52,53:53,54:54,55:55,56:56};
+  var progress = loadProgress();
+  var seenTutorial = loadSeenTutorial();
+
+  function loadProgress() {
+    try {
+      var raw = window.localStorage && localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { last: 0, levels: {} };
+      var p = JSON.parse(raw);
+      if (!p || typeof p !== 'object' || !p.levels || typeof p.levels !== 'object') {
+        return { last: 0, levels: {} };
+      }
+      // v0.11 重排迁移：把旧 id 的进度/星级搬进新 id（id 未变动的条目原样保留）
+      // 注意：每步都必须把 v 带上，否则后续步骤的 if (p.v === n) 全部失效、
+      // 老存档只走一段就停下（历史上踩过：v1/v2 存档迁移残缺）。
+      // v0.15.5 修复：这里原先是「p.v !== 2 && ... && p.v !== 9」的黑名单，
+      // 每加一个版本就得记着补一个号，漏一次就会把新存档当 v1 重迁（v10/v11 都中过）。
+      // 改成「版本号小于 2 才迁」的白名单，之后升版本不会再踩。
+      var pVer = Number(p.v) || 1;
+      if (pVer < 2) {
+        var newLevels = {};
+        for (var oldId in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, oldId)) continue;
+          var newId = REMAP_V011[oldId];
+          if (newId) newLevels[newId] = p.levels[oldId];
+        }
+        var lastOld = Number(p.last) || 0;
+        var lastNew = lastOld ? (REMAP_V011[lastOld] || lastOld) : 0;
+        p = { v: 2, last: lastNew, levels: newLevels };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e2) {}
+      }
+      // v0.12 新插 L30：v2 存档里 30..56 的条目整体 +1
+      if (p.v === 2) {
+        var shifted = {};
+        for (var oldId2 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, oldId2)) continue;
+          var shiftedId = REMAP_V012[oldId2] || Number(oldId2);
+          shifted[shiftedId] = p.levels[oldId2];
+        }
+        var lastV2 = Number(p.last) || 0;
+        var lastV3 = lastV2 ? (REMAP_V012[lastV2] || lastV2) : 0;
+        p = { v: 3, last: lastV3, levels: shifted };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e3) {}
+      }
+      // v0.12.6 章内重排：v3 存档按新顺序号重映射 → v4
+      if (p.v === 3) {
+        var r6 = {};
+        for (var id6 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id6)) continue;
+          var nid6 = REMAP_V0126[id6] || Number(id6);
+          r6[nid6] = p.levels[id6];
+        }
+        var lastV3b = Number(p.last) || 0;
+        var lastV4 = lastV3b ? (REMAP_V0126[lastV3b] || lastV3b) : 0;
+        p = { v: 4, last: lastV4, levels: r6 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e4) {}
+      }
+      // v0.12.7 第 6/7 章重排：v4 存档再按一次新顺序重映射 → v5
+      if (p.v === 4) {
+        var r7 = {};
+        for (var id7 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id7)) continue;
+          var nid7 = REMAP_V0127[id7] || Number(id7);
+          r7[nid7] = p.levels[id7];
+        }
+        var lastV4b = Number(p.last) || 0;
+        var lastV5 = lastV4b ? (REMAP_V0127[lastV4b] || lastV4b) : 0;
+        p = { v: 5, last: lastV5, levels: r7 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e5) {}
+      }
+      // v0.12.8 L32/L33 对调：v5 存档再重映射一次 → v6
+      if (p.v === 5) {
+        var r8 = {};
+        for (var id8 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id8)) continue;
+          var nid8 = REMAP_V0128[id8] || Number(id8);
+          r8[nid8] = p.levels[id8];
+        }
+        var lastV5b = Number(p.last) || 0;
+        var lastV6 = lastV5b ? (REMAP_V0128[lastV5b] || lastV5b) : 0;
+        p = { v: 6, last: lastV6, levels: r8 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e6) {}
+      }
+      // v0.12.10 删双洞关 + 主题重排：v6 存档重映射 → v7（被删的两关进度直接丢弃）
+      if (p.v === 6) {
+        var r9 = {};
+        for (var id9 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id9)) continue;
+          var nid9 = REMAP_V01210[id9];
+          if (!nid9) continue; // 被删的两关（旧 49/52）没有新 id
+          r9[nid9] = p.levels[id9];
+        }
+        var lastV6b = Number(p.last) || 0;
+        var lastV7 = lastV6b ? (REMAP_V01210[lastV6b] || Math.min(lastV6b, 56)) : 0;
+        p = { v: 7, last: lastV7, levels: r9 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e7) {}
+      }
+      // v0.13 全关重排：v7 存档按 REMAP_V013 映射 → v8
+      // 注意：旧存档里每个条目是 {steps, stars}，映射后 id 变了但记录内容不变，
+      // 因为关卡的「内容」跟着 id 一起搬——旧 L5「死巷」现在叫新 L9，还是同一张图。
+      if (p.v === 7) {
+        var r13 = {};
+        for (var id13 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id13)) continue;
+          var nid13 = REMAP_V013[id13];
+          if (!nid13) continue;
+          r13[nid13] = p.levels[id13];
+        }
+        var lastV7 = Number(p.last) || 0;
+        var lastV8 = lastV7 ? (REMAP_V013[lastV7] || lastV7) : 0;
+        p = { v: 8, last: lastV8, levels: r13 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e8) {}
+      }
+      // v0.15.0 七章重设计：v8 存档按 REMAP_V014 映射 → v9
+      if (p.v === 8) {
+        var r14 = {};
+        for (var id14 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id14)) continue;
+          var nid14 = REMAP_V014[id14];
+          if (!nid14) continue;
+          r14[nid14] = p.levels[id14];
+        }
+        var lastV8b = Number(p.last) || 0;
+        var lastV9 = lastV8b ? (REMAP_V014[lastV8b] || lastV8b) : 0;
+        p = { v: 9, last: lastV9, levels: r14 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e9) {}
+      }
+      // v0.15.4 全关按实测难度重排：v9 存档按 REMAP_V0154 映射 → v10
+      if (p.v === 9) {
+        var r15 = {};
+        for (var id15 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id15)) continue;
+          var nid15 = REMAP_V0154[id15];
+          if (!nid15) continue;
+          r15[nid15] = p.levels[id15];
+        }
+        var lastV9b = Number(p.last) || 0;
+        var lastV10 = lastV9b ? (REMAP_V0154[lastV9b] || lastV9b) : 0;
+        p = { v: 10, last: lastV10, levels: r15 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e10) {}
+      }
+      // v0.15.5 纯顺序重排：v10 存档按 REMAP_V0155 映射 → v11
+      if (p.v === 10) {
+        var r16 = {};
+        for (var id16 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id16)) continue;
+          var nid16 = REMAP_V0155[id16];
+          if (!nid16) continue;
+          r16[nid16] = p.levels[id16];
+        }
+        var lastV10b = Number(p.last) || 0;
+        var lastV11 = lastV10b ? (REMAP_V0155[lastV10b] || lastV10b) : 0;
+        p = { v: 11, last: lastV11, levels: r16 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e11) {}
+      }
+      // v0.16.0 二轮微调：v11 存档按 REMAP_V0160 映射 → v12
+      if (p.v === 11) {
+        var r17 = {};
+        for (var id17 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id17)) continue;
+          var nid17 = REMAP_V0160[id17];
+          if (!nid17) continue;
+          r17[nid17] = p.levels[id17];
+        }
+        var lastV11b = Number(p.last) || 0;
+        var lastV12 = lastV11b ? (REMAP_V0160[lastV11b] || lastV11b) : 0;
+        p = { v: 12, last: lastV12, levels: r17 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e12) {}
+      }
+      // v0.16.1 三轮微调：v12 存档按 REMAP_V0161 映射 → v13
+      if (p.v === 12) {
+        var r18 = {};
+        for (var id18 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id18)) continue;
+          var nid18 = REMAP_V0161[id18];
+          if (!nid18) continue;
+          r18[nid18] = p.levels[id18];
+        }
+        var lastV12b = Number(p.last) || 0;
+        var lastV13 = lastV12b ? (REMAP_V0161[lastV12b] || lastV12b) : 0;
+        p = { v: 13, last: lastV13, levels: r18 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e13) {}
+      }
+      // v0.16.2：v13 存档按 REMAP_V0162 映射 → v14
+      if (p.v === 13) {
+        var r19 = {};
+        for (var id19 in p.levels) {
+          if (!Object.prototype.hasOwnProperty.call(p.levels, id19)) continue;
+          var nid19 = REMAP_V0162[id19];
+          if (!nid19) continue;
+          r19[nid19] = p.levels[id19];
+        }
+        var lastV13b = Number(p.last) || 0;
+        var lastV14 = lastV13b ? (REMAP_V0162[lastV13b] || lastV13b) : 0;
+        p = { v: 14, last: lastV14, levels: r19 };
+        try { if (window.localStorage) localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch (e14) {}
+      }
+      return { last: Number(p.last) || 0, levels: p.levels };
+    } catch (e) {
+      return { last: 0, levels: {} };
+    }
+  }
+
+  function saveProgress() {
+    try {
+      if (window.localStorage) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 14, last: progress.last, levels: progress.levels }));
+      }
+    } catch (e) {}
+  }
+
+  function loadSeenTutorial() {
+    try {
+      var raw = window.localStorage && localStorage.getItem(TUT_KEY);
+      if (!raw) return {};
+      var st = JSON.parse(raw) || {};
+      if (st && st.__v14) return st;
+      // 已到达的版本号 = st 里最大的 __vN。
+      // 不能写 `if (!st.__v2)` —— 老迁移每次只保留最后一个 __vN 标记，
+      // 一个已经到 v5 的存档根本没有 __v2，会被当成 v1 从头再迁一遍，id 一路漂移。
+      var reached = 1;
+      for (var k in st) {
+        if (!Object.prototype.hasOwnProperty.call(st, k)) continue;
+        var m = /^__v(\d+)$/.exec(k);
+        if (m) reached = Math.max(reached, Number(m[1]));
+      }
+      // v0.11 重排迁移：旧 id → 新 id
+      if (reached < 2) {
+        var migrated = { __v2: 1 };
+        for (var oldId in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId) || oldId.indexOf('__v') === 0) continue;
+          var newId = REMAP_V011[oldId];
+          if (newId) migrated[newId] = st[oldId];
+        }
+        st = migrated;
+        reached = 2;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e2) {}
+      }
+      // v0.12 +1 位移：v2 教学标记 → v3
+      if (reached < 3) {
+        var shiftedTut = { __v3: 1 };
+        for (var oldId3 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId3) || oldId3.indexOf('__v') === 0) continue;
+          var sid = REMAP_V012[oldId3] || Number(oldId3);
+          shiftedTut[sid] = st[oldId3];
+        }
+        st = shiftedTut;
+        reached = 3;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e3) {}
+      }
+      // v0.12.6 章内重排：v3 教学标记 → 新顺序号 v4
+      if (reached < 4) {
+        var tutV4 = { __v4: 1 };
+        for (var oldId4 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId4) || oldId4.indexOf('__v') === 0) continue;
+          var sid4 = REMAP_V0126[oldId4] || Number(oldId4);
+          tutV4[sid4] = st[oldId4];
+        }
+        st = tutV4;
+        reached = 4;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e4) {}
+      }
+      // v0.12.7 第 6/7 章重排：v4 教学标记 → v5
+      if (reached < 5) {
+        var tutV5 = { __v5: 1 };
+        for (var oldId5 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId5) || oldId5.indexOf('__v') === 0) continue;
+          var sid5 = REMAP_V0127[oldId5] || Number(oldId5);
+          tutV5[sid5] = st[oldId5];
+        }
+        st = tutV5;
+        reached = 5;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e5) {}
+      }
+      // v0.12.8 L32/L33 对调：v5 教学标记 → v6
+      if (reached < 6) {
+        var tutV6 = { __v6: 1 };
+        for (var oldId6 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId6) || oldId6.indexOf('__v') === 0) continue;
+          var sid6 = REMAP_V0128[oldId6] || Number(oldId6);
+          tutV6[sid6] = st[oldId6];
+        }
+        st = tutV6;
+        reached = 6;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e6) {}
+      }
+      // v0.12.10 删双洞关 + 主题重排：v6 教学标记 → v7
+      if (reached < 7) {
+        var tutV7 = { __v7: 1 };
+        for (var oldId7 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId7) || oldId7.indexOf('__v') === 0) continue;
+          var sid7 = REMAP_V01210[oldId7];
+          if (!sid7) continue;
+          tutV7[sid7] = st[oldId7];
+        }
+        st = tutV7;
+        reached = 7;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e7) {}
+      }
+      // v0.13 全关重排：v7 教学标记 → v8（同一条 REMAP_V013）
+      if (reached < 8) {
+        var tutV8 = { __v8: 1 };
+        for (var oldId8 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId8) || oldId8.indexOf('__v') === 0) continue;
+          var sid8 = REMAP_V013[oldId8] || Number(oldId8);
+          tutV8[sid8] = st[oldId8];
+        }
+        st = tutV8;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e8) {}
+      }
+      // v0.15.0 七章重设计：v8 教学标记 → v9（同一条 REMAP_V014）
+      if (reached < 9) {
+        var tutV9 = { __v9: 1 };
+        for (var oldId9 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId9) || oldId9.indexOf('__v') === 0) continue;
+          var sid9 = REMAP_V014[oldId9] || Number(oldId9);
+          tutV9[sid9] = st[oldId9];
+        }
+        st = tutV9;
+        reached = 9;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e9) {}
+      }
+      // v0.15.4 全关重排：v9 教学标记 → v10（同一条 REMAP_V0154）
+      if (reached < 10) {
+        var tutV10 = { __v10: 1 };
+        for (var oldId10 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId10) || oldId10.indexOf('__v') === 0) continue;
+          var sid10 = REMAP_V0154[oldId10] || Number(oldId10);
+          tutV10[sid10] = st[oldId10];
+        }
+        st = tutV10;
+        reached = 10;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e10) {}
+      }
+      // v0.15.5 纯顺序重排：v10 教学标记 → v11（同一条 REMAP_V0155）
+      if (reached < 11) {
+        var tutV11 = { __v11: 1 };
+        for (var oldId11 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId11) || oldId11.indexOf('__v') === 0) continue;
+          var sid11 = REMAP_V0155[oldId11] || Number(oldId11);
+          tutV11[sid11] = st[oldId11];
+        }
+        st = tutV11;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e11b) {}
+      }
+      // v0.16.0 二轮微调：v11 教学标记 → v12（同一条 REMAP_V0160）
+      if (reached < 12) {
+        var tutV12 = { __v12: 1 };
+        for (var oldId12 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId12) || oldId12.indexOf('__v') === 0) continue;
+          var sid12 = REMAP_V0160[oldId12] || Number(oldId12);
+          tutV12[sid12] = st[oldId12];
+        }
+        st = tutV12;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e12b) {}
+      }
+      // v0.16.1 三轮微调：v12 教学标记 → v13（同一条 REMAP_V0161）
+      if (reached < 13) {
+        var tutV13 = { __v13: 1 };
+        for (var oldId13 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId13) || oldId13.indexOf('__v') === 0) continue;
+          var sid13 = REMAP_V0161[oldId13] || Number(oldId13);
+          tutV13[sid13] = st[oldId13];
+        }
+        st = tutV13;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e13b) {}
+      }
+      // v0.16.2：v13 教学标记 → v14（同一条 REMAP_V0162）
+      if (reached < 14) {
+        var tutV14 = { __v14: 1 };
+        for (var oldId14 in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, oldId14) || oldId14.indexOf('__v') === 0) continue;
+          var sid14 = REMAP_V0162[oldId14] || Number(oldId14);
+          tutV14[sid14] = st[oldId14];
+        }
+        st = tutV14;
+        try { if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(st)); } catch (e14b) {}
+      }
+      return st;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveSeenTutorial() {
+    try {
+      if (window.localStorage) localStorage.setItem(TUT_KEY, JSON.stringify(seenTutorial));
+    } catch (e) {}
+  }
+
+  function openTutorial() {
+    if (!level.tutorial) return;
+    // 一关只能有一个提示：弹窗一开，顶部提示条立刻收起（否则同屏两处提示）
+    if (typeof tipEl !== 'undefined' && tipEl) tipEl.classList.add('collapsed');
+    tutTitle.textContent = level.tutorial.title;
+    tutBody.innerHTML = '';
+    for (var i = 0; i < level.tutorial.lines.length; i++) {
+      var p = document.createElement('p');
+      p.textContent = level.tutorial.lines[i];
+      tutBody.appendChild(p);
+    }
+    tutorialEl.classList.remove('hidden');
+    seenTutorial[level.id] = 1;
+    saveSeenTutorial();
+  }
+
+  function closeTutorial() {
+    tutorialEl.classList.add('hidden');
+    // 弹窗关掉后，把刚才被挡住的 L1 金色引导补画出来
+    refreshMouseGuideIfNeeded();
+    // 分阶段教学：第 1 阶段还没有猫的影子预告（那时还没讲猫），只提示「怎么走」
+    if (tut.on && tut.idx === 0) {
+      setLine('点亮的格子就是能走的地方 · 方向键或点击都行', 0, true);
+      // 必须重绘：阶段一的合法格金色脉冲圈是在 render() 里挂的，
+      // 弹窗期间 render 早跑完了，这里不重绘就一圈都看不到。
+      render();
+      // 老鼠的金色路线也是弹窗期间画的（被挡住），这里补一次
+      refreshMouseGuideIfNeeded();
+      return;
+    }
+    // 教学关：关掉弹窗就立刻预告猫的动向——让玩家先看懂猫，再走鼠
+    if (typeof scheduleCatPreview === 'function') scheduleCatPreview();
+  }
+
+  // ===== 分阶段教学：只做提示与高亮，绝不干预猫 AI / 鼠标移动 / 回合顺序 =====
+  function tutStage() {
+    if (!tut.on || !level.tutorialStages) return null;
+    return level.tutorialStages[tut.idx] || null;
+  }
+
+  // 进入某一阶段：只换文案与高亮，不改任何游戏规则
+  function tutEnter(idx) {
+    if (!level.tutorialStages) return;
+    tut.idx = idx;
+    var k = level.tutorialStages[idx];
+    if (k === 'move') {
+      setLine('用方向键，或点击老鼠旁边的格子', 0, true);
+    } else if (k === 'cat') {
+      // 走到这里说明玩家刚走完第一步，猫也已经按真实 AI 挪过了。
+      // 不给猫画框/箭头：猫的动向一律用影子表达，走位瞬间已留下淡出的残影。
+      setLine('看：猫朝你现在的位子挪了一格', 0, true);
+    } else if (k === 'free') {
+      setLine('再走一步，看看猫接着会怎么走', 0, true);
+    }
+    render();
+  }
+
+  // 每一步走完后由 commit 调用，决定是否推进教学阶段
+  function tutAfterMove() {
+    if (!tut.on || !level.tutorialStages) return;
+    var k = level.tutorialStages[tut.idx];
+    if (k === 'move') {
+      tut.movedOnce = true;
+      tutEnter(Math.min(tut.idx + 1, level.tutorialStages.length - 1));
+    } else if (k === 'cat') {
+      // 停在「cat」阶段不自动往下走：让玩家先看清楚猫动了，再自己迈第二步
+      // 第二步由 tutAfterMove 在 free 阶段前触发
+      tutEnter(Math.min(tut.idx + 1, level.tutorialStages.length - 1));
+    }
+    // free 阶段：教学已完成，不再干预任何提示
+  }
+
+  function tutBegin() {
+    tut.on = true;
+    tut.idx = 0;
+    tut.movedOnce = false;
+  }
+
+  function tutReset() {
+    tut.on = false;
+    tut.idx = 0;
+    tut.movedOnce = false;
+  }
+
+  function starsFor(moves, par) {
+    return moves === par ? 3 : (moves <= par + 2 ? 2 : 1);
+  }
+
+  // 猫的动向不再画箭头（玩家要求：箭头只属于老鼠）。
+  // 改用「影子」：render() 里把猫下一回合的落点渲染成 .piece.ghost.previewGhost，
+  // 半透明猫脸呼吸 —— 玩家看到的是一个可能是自己位置的身影，比箭头更好懂。
+  // 这里保留 hoverGhost / previewGhost 两个状态位，供 render() 决定影子的强弱。
+
+  // 猫走位残影：在它刚离开的格子上留一枚淡出的猫脸，
+  // 让玩家看到「它从这儿挪到了那儿」——替代原来的走位箭头。
+  // 必须挂在 cell.el（格子容器）上，不能挂 .piece —— render() 每帧重建 piece，
+  // 会把残影一起清掉（挂 piece 上等于残影根本看不见）。
+  function showCatTrail(at) {
+    if (!at) return;
+    var cell = cells[at[1]] && cells[at[1]][at[0]];
+    if (!cell || !cell.el) return;
+    var el = document.createElement('i');
+    el.className = 'catTrail';
+    el.textContent = '🐱';
+    cell.el.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 620);
+  }
+
+  function getRecord(id) {
+    return progress.levels[id] || null;
+  }
+
+  function recordWin() {
+    var rec = progress.levels[level.id];
+    var prev = rec ? rec.steps : null;
+    var stars = starsFor(state.moves, level.par);
+    if (!rec) {
+      rec = progress.levels[level.id] = { steps: state.moves, stars: stars };
+    } else if (state.moves < rec.steps) {
+      rec.steps = state.moves;
+      rec.stars = stars;
+    } else if (stars > (rec.stars || 0)) {
+      rec.stars = stars;
+    }
+    progress.last = level.id;
+    saveProgress();
+    return { rec: rec, prev: prev, isBest: prev === null || state.moves < prev };
+  }
+
+  function resetProgress() {
+    if (window.confirm && !window.confirm('清除全部关卡进度？')) return;
+    progress = { last: 0, levels: {} };
+    saveProgress();
+    buildPicker();
+    updatePicker();
+    setLine('进度已清除', 1600);
+  }
+
+  function eq(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+  function key(p) { return p[0] + ',' + p[1]; }
+  function copy(p) { return [p[0], p[1]]; }
+  function copyCats(cs) { return cs.map(copy); }
+  // 当前所有猫占据的格子（判断能不能走进去）
+  function catAt(p) {
+    for (var i = 0; i < state.cs.length; i++) if (eq(state.cs[i], p)) return i;
+    return -1;
+  }
+  function anyCatAt(p) { return catAt(p) >= 0; }
+
+  function boxAt(p) {
+    if (!hasBoxes()) return false;
+    for (var i = 0; i < state.bs.length; i++) if (eq(state.bs[i], p)) return true;
+    return false;
+  }
+
+  function dirBetween(a, b) {
+    for (var i = 0; i < E.DIRS.length; i++) {
+      var d = E.DIRS[i];
+      if (a[0] + d.dx === b[0] && a[1] + d.dy === b[1]) return d.dir;
+    }
+    return null;
+  }
+
+  function isLegal(p) {
+    if (state.done) return false;
+    if (Math.abs(p[0] - state.m[0]) + Math.abs(p[1] - state.m[1]) !== 1) return false;
+    if (anyCatAt(p)) return false;
+    if (!lv.canStep(state.m, p)) return false;
+    // 箱子：只有推得动才合法
+    if (hasBoxes()) {
+      var st = lv.mouseStep(state.m, dirBetween(state.m, p), state.bs, state.cs);
+      if (!st.ok) return false;
+    }
+    return true;
+  }
+
+  function portalIndexAt(p) {
+    var portals = lv.portals || [];
+    for (var i = 0; i < portals.length; i++) {
+      if (eq(portals[i][0], p) || eq(portals[i][1], p)) return i;
+    }
+    return -1;
+  }
+
+  // 该格上的机关下标（-1 = 不是机关格）
+  function triggerIndexAt(p) {
+    var tg = lv.triggers || [];
+    for (var i = 0; i < tg.length; i++) {
+      if (eq(tg[i].at, p)) return i;
+    }
+    return -1;
+  }
+
+  function legalMoves() {
+    return lv.neighbors(state.m).filter(function (o) {
+      if (anyCatAt(o.p)) return false;
+      if (hasBoxes()) {
+        var st = lv.mouseStep(state.m, o.dir, state.bs, state.cs);
+        if (!st.ok) return false;
+      }
+      return true;
+    });
+  }
+
+  // ===== 无解检测（P0：亮牌不掀桌） =====
+  // 每步走完异步跑求解器：死局挂常驻横幅；3 步不理 → 升级为「一次退回还能赢的位置」。
+  // 永不自动判负——玩家始终可以继续走、撤销或无视。
+  var deadInfo = { dead: false, stepsSinceDead: -1, lastSolvable: -1, checkTimer: 0, checking: false };
+  var deadBannerEl = document.getElementById('deadBanner');
+  var deadBannerBtn = document.getElementById('deadBannerBtn');
+  var deadBannerSub = document.getElementById('deadBannerSub');
+
+  function hideDeadBanner() {
+    deadBannerEl.classList.remove('show');
+  }
+
+  // 调试钩子（E2E 测试用）
+  window.__deadDebug = function () {
+    return { dead: deadInfo.dead, stepsSinceDead: deadInfo.stepsSinceDead, lastSolvable: deadInfo.lastSolvable, moves: state.moves, historyLen: state.history.length, m: state.m };
+  };
+  // 只读探针：给 E2E 验收读「现状」，不提供任何写操作，不影响玩法
+  window.__probe = function () {
+    return {
+      id: level.id, mouse: state.m.slice(), cats: state.cs.map(function (c) { return c.slice(); }),
+      moves: state.moves, done: state.done, boxes: state.bs.map(function (b) { return b.slice(); }),
+    };
+  };
+  window.__stage = function () {
+    if (!level.tutorialStages) return null;
+    return level.tutorialStages[tut.idx] || null;
+  };
+  window.__tutOn = function () { return tut.on; };
+
+  function isDeadNow() {
+    if (state.done) return false;
+    // 预算：状态数上限 60000（大关实时检测足够，超限视为「未知」）
+    var r = lv.solve(state.m, state.cs, state.bs, 60000);
+    return !r.ok && !r.limit;
+  }
+
+  function scheduleDeadCheck() {
+    if (state.done) { hideDeadBanner(); return; }
+    if (deadInfo.checkTimer) clearTimeout(deadInfo.checkTimer);
+    // 猫追击动画后再检测（不阻塞 UI）
+    deadInfo.checkTimer = setTimeout(function () {
+      deadInfo.checking = true;
+      try {
+        if (isDeadNow()) {
+          if (!deadInfo.dead) {
+            deadInfo.dead = true;
+            deadInfo.stepsSinceDead = 0;
+            // 记录「最后有解状态」= 走这步之前（history 顶就是它）
+            deadInfo.lastSolvable = state.history.length;
+          } else {
+            deadInfo.stepsSinceDead++;
+          }
+          updateDeadBanner();
+        } else {
+          deadInfo.dead = false;
+          deadInfo.stepsSinceDead = -1;
+          deadInfo.lastSolvable = state.history.length;
+          deadInfo.quote = null;      // 复活时清台词，下次无解换新的
+          deadInfo.quoteWho = null;
+          hideDeadBanner();
+        }
+      } finally {
+        deadInfo.checking = false;
+      }
+    }, 240);
+  }
+
+  function updateDeadBanner() {
+    if (!deadInfo.dead) { hideDeadBanner(); return; }
+    var steps = deadInfo.stepsSinceDead;
+    // 拟人化台词：老鼠慌 / 猫得意，随机轮换（用户反馈 #8）
+    if (!deadInfo.quote || !deadInfo.quoteWho) {
+      var who = Math.random() < 0.5 ? 'mouse' : 'cat';
+      deadInfo.quoteWho = who;
+      deadInfo.quote = who === 'mouse'
+        ? MOUSE_DEAD_QUOTES[Math.floor(Math.random() * MOUSE_DEAD_QUOTES.length)]
+        : CAT_WIN_QUOTES[Math.floor(Math.random() * CAT_WIN_QUOTES.length)];
+    }
+    document.getElementById('deadBannerIcon').textContent = deadInfo.quoteWho === 'mouse' ? '🐭' : '🐱';
+    document.getElementById('deadBannerMain').textContent = deadInfo.quote;
+    if (steps >= 3) {
+      var backN = Math.max(0, Math.min(deadInfo.lastSolvable, state.history.length));
+      deadBannerSub.textContent = '这一局已经赢不了了，但可以退回 ' + backN + ' 步，从还能赢的地方重走';
+      deadBannerBtn.textContent = '退回去';
+      deadBannerBtn.onclick = function () {
+        // 弹确认（免误触），然后回滚到最后还能赢的状态
+        if (!confirm('退回 ' + backN + ' 步，回到还能赢的位置？')) return;
+        rollbackToSolvable();
+      };
+    } else {
+      var n = 3 - steps;
+      deadBannerSub.textContent = '这一局已经赢不了了——再走 ' + n + ' 步可以继续试，或者撤销这一步';
+      deadBannerBtn.textContent = '撤销这一步';
+      deadBannerBtn.onclick = function () { undo(); };
+    }
+    deadBannerEl.classList.add('show');
+    buzz(18);
+  }
+
+  function rollbackToSolvable() {
+    var backTo = Math.max(0, Math.min(deadInfo.lastSolvable, state.history.length));
+    var fromMoves = state.moves;   // 记下回滚前的步数，用来算「退回了多少步」
+    while (state.history.length > backTo) state.history.pop();
+    if (state.history.length) {
+      // history 顶 = 走「死局那一步」之前的状态快照
+      var s = state.history.pop();
+      state.m = copy(s.m);
+      state.cs = copyCats(s.cs);
+      state.bs = (s.bs || []).map(copy);
+      state.ph = s.ph || 0;
+      state.stuckCats = (s.stuckCats || []).slice();
+      state.moves = s.moves;
+      state.lastDir = s.lastDir;
+      state.done = false;
+      armed = null;
+      hover = null;
+      hintCell = null;
+      hideOverlay();
+      render();
+      // 注意：这里不能用 updateDeadBanner 里的局部变量 backN —— 那是另一个函数的作用域，
+      // 引用它会抛 ReferenceError，导致回滚做了一半、横幅永远不消失（v0.12.9 修）。
+      setLine('已退回 ' + Math.max(1, fromMoves - state.moves) + ' 步，接着走', 2000);
+      sfx('undo');
+    } else {
+      // 回到开局
+      loadLevel(levelIndex);
+    }
+    deadInfo.dead = false;
+    deadInfo.stepsSinceDead = -1;
+    deadInfo.lastSolvable = state.history.length;
+    deadInfo.quote = null;
+    deadInfo.quoteWho = null;
+    hideDeadBanner();
+    scheduleDeadCheck();
+  }
+
+  // 撤销时同步无解状态（撤销回有解状态 → 横幅消失）
+  var _origUndo = undo;
+  undo = function () {
+    _origUndo();
+    if (state.done) return;
+    deadInfo.dead = false;
+    deadInfo.stepsSinceDead = -1;
+    if (state.history.length >= 1) deadInfo.lastSolvable = state.history.length;
+    hideDeadBanner();
+    scheduleDeadCheck();
+  };
+
+  // 从当前位置走一步后的完整预测（含每只猫的落点与卡住原因）
+  // boxesAfter：这一步之后的箱子位置（不传则按当前 state.m 推算）
+  function predict(p, dir, boxesAfter) {
+    var bs = boxesAfter || boxesAfterMove(dir);
+    // 如果这一步会踩下机关，猫是在「栅栏已经塌了」的地形上追的——预测必须用同一套地形，
+    // 否则虚影会算出错误的落点（新手会被误导）。
+    var ti = triggerIndexAt(p);
+    var needFire = ti >= 0 && firedTriggers.indexOf(ti) < 0;
+    if (needFire) lv.setFired(firedTriggers.concat([ti]));
+    var det = lv.catsNextDetail(state.cs, p, state.ph, dir, bs);
+    if (needFire) lv.setFired(firedTriggers);
+    var stuckAll = det.why.every(function (w) { return w !== ''; });
+    return {
+      cs: det.cats,
+      why: det.why,
+      caught: det.cats.some(function (c) { return eq(c, p); }),
+      stuckAll: stuckAll,
+      stuckIdx: det.why.map(function (w, i) { return w ? i : -1; }).filter(function (i) { return i >= 0; }),
+    };
+  }
+
+  // 走 dir 这一步后箱子会变成什么样（从当前 state.m 出发推算；走法须已合法）
+  function boxesAfterMove(dir) {
+    if (!hasBoxes()) return state.bs;
+    return lv.mouseStep(state.m, dir, state.bs, state.cs).boxes;
+  }
+
+  function hasBoxes() { return state.bs && state.bs.length > 0; }
+
+  // 哪个格子会被猫踩到（用于给合法走法标红）
+  function riskyCells() {
+    var out = [];
+    var mv = legalMoves();
+    for (var i = 0; i < mv.length; i++) {
+      if (lv.isHole(mv[i].p)) continue;
+      var stD = lv.mouseStep(state.m, mv[i].dir, state.bs, state.cs);
+      var toD = (stD.ok && stD.to && !eq(stD.to, mv[i].p)) ? stD.to : mv[i].p;
+      var pr = predict(toD, mv[i].dir);
+      if (pr.caught) out.push(mv[i].p);
+    }
+    return out;
+  }
+
+  function preview() {
+    if (state.done) return null;
+    var t = armed || hover;
+    if (!t || !isLegal(t)) return null;
+    if (lv.isHole(t)) return { target: t, pr: null, win: true, caught: false };
+    var dir = dirBetween(state.m, t);
+    // 传送门：预览实际落点（猫会追到落点处）
+    var step = lv.mouseStep(state.m, dir, state.bs, state.cs);
+    var to = (step.ok && step.to && !eq(step.to, t)) ? step.to : t;
+    var pr = predict(to, dir);
+    // 预览里带上一句「箱子会推到哪」（悬停提示用）
+    var boxTo = null;
+    if (hasBoxes() && dir) {
+      var cur = state.bs.map(copy);
+      var nb = boxesAfterMove(dir);
+      for (var bi = 0; bi < nb.length; bi++) {
+        if (!eq(nb[bi], cur[bi])) { boxTo = nb[bi]; break; }
+      }
+    }
+    return { target: t, pr: pr, cs2: pr.cs, win: false, caught: pr.caught, boxTo: boxTo, to: to };
+  }
+
+  function setLine(text, restoreMs, sticky) {
+    // sticky：重要提示（卡猫/无解横幅）在有效期内不被普通消息覆盖
+    if (lineStickyUntil && Date.now() < lineStickyUntil && !sticky) return;
+    hintLineEl.textContent = text;
+    if (lineTimer) clearTimeout(lineTimer);
+    lineStickyUntil = sticky ? Date.now() + (restoreMs || 2500) : 0;
+    if (restoreMs) {
+      lineTimer = setTimeout(function () { hintLineEl.textContent = DEFAULT_HINT; lineStickyUntil = 0; }, restoreMs);
+    }
+  }
+
+  function lineIsSticky() {
+    return lineStickyUntil && Date.now() < lineStickyUntil;
+  }
+
+  function buildBoard() {
+    boardEl.innerHTML = '';
+    // 棋盘必须按关卡真实宽高比：容器原本固定 1:1（aspect-ratio:1），
+    // 遇到 6x5 / 8x7 / 5x7 这类非正方形关卡，格子会被拉成长方形（emoji 跟着变形）。
+    // 这里把宽高比写进 CSS 变量，样式里用 var() 生效；同时给 wrap 同样的比例，
+    // 保证「正方形关卡」与「长方形关卡」的格子都是正方。
+    var ratio = level.W / level.H;
+    boardEl.style.setProperty('--board-ratio', ratio);
+    var wrap = boardEl.parentNode;
+    if (wrap && wrap.classList && wrap.classList.contains('board-wrap')) {
+      wrap.style.setProperty('--board-ratio', ratio);
+    }
+    boardEl.style.gridTemplateColumns = 'repeat(' + level.W + ', 1fr)';
+    boardEl.style.gridTemplateRows = 'repeat(' + level.H + ', 1fr)';
+    cells = [];
+    for (var y = 0; y < level.H; y++) {
+      cells[y] = [];
+      for (var x = 0; x < level.W; x++) {
+        var el = document.createElement('div');
+        el.className = 'cell';
+        el.dataset.x = x;
+        el.dataset.y = y;
+        if ((x + y) % 2 === 1) el.classList.add('alt');
+        if (lv.isHole([x, y])) el.classList.add('hole');
+        var pid = portalIndexAt([x, y]);
+        if (pid >= 0) { el.classList.add('portal'); el.dataset.portalId = pid; }
+        // 机关格：地面开关（触发后 fire 掉）
+        if (triggerIndexAt([x, y]) >= 0 && firedTriggers.indexOf(triggerIndexAt([x, y])) < 0) {
+          var trig = document.createElement('i');
+          trig.className = 'trigger';
+          el.appendChild(trig);
+          cells_trig[triggerIndexAt([x, y])] = trig;
+        }
+
+        var mark = document.createElement('i');
+        mark.className = 'mark';
+        var ring = document.createElement('i');
+        ring.className = 'ring';
+        var piece = document.createElement('i');
+        piece.className = 'piece';
+        el.appendChild(mark);
+        el.appendChild(ring);
+        el.appendChild(piece);
+        boardEl.appendChild(el);
+        cells[y][x] = { el: el, mark: mark, ring: ring, piece: piece };
+
+        if (!IS_TOUCH) {
+          (function (px, py) {
+            el.addEventListener('pointerenter', function () {
+              if (state.done) return;
+              if (!isLegal([px, py])) {
+                if (hover) { hover = null; render(); }
+                return;
+              }
+              hover = [px, py];
+              render();
+            });
+          })(x, y);
+        }
+      }
+    }
+    boardEl.appendChild(buildFences());
+  }
+
+  function buildFences() {
+    var layer = document.createElement('div');
+    layer.className = 'fences';
+    fenceEls = {};
+    firedTriggers = [];
+    // 无墙关（如 L19「躲进门」只有传送门）引擎不带 fences 字段，
+    // 直接读 .length 会抛 TypeError 并中断 buildBoard —— 棋子、开关全都画不出来。
+    var fences = level.fences || [];
+    for (var i = 0; i < fences.length; i++) {
+      var parts = fences[i].split('|').map(function (s) {
+        return s.split(',').map(Number);
+      });
+      var a = parts[0];
+      var b = parts[1];
+      var vertical = a[0] !== b[0];
+      var el = document.createElement('i');
+      el.className = 'fence ' + (vertical ? 'v' : 'h');
+      if (vertical) {
+        var vx = Math.min(a[0], b[0]) + 1;
+        var vy = Math.min(a[1], b[1]);
+        el.style.left = (vx / level.W * 100) + '%';
+        el.style.top = (vy / level.H * 100) + '%';
+        el.style.height = (100 / level.H + 0.6) + '%';
+        el.style.setProperty('--tr', 'translateX(-50%)');
+      } else {
+        var hx = Math.min(a[0], b[0]);
+        var hy = Math.min(a[1], b[1]) + 1;
+        el.style.left = (hx / level.W * 100) + '%';
+        el.style.top = (hy / level.H * 100) + '%';
+        el.style.width = (100 / level.W + 0.6) + '%';
+        el.style.setProperty('--tr', 'translateY(-50%)');
+      }
+      el.style.setProperty('--rot', (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 10) + 'deg');
+      fenceEls[edgeKeyOf(a, b)] = el;
+      layer.appendChild(el);
+    }
+    return layer;
+  }
+
+  // 边键：两端点按坐标排序（与引擎 edgeKey 一致）
+  function edgeKeyOf(a, b) {
+    var p = [a, b].sort(function (m, n) { return (m[0] - n[0]) || (m[1] - n[1]); });
+    return p[0][0] + ',' + p[0][1] + '|' + p[1][0] + ',' + p[1][1];
+  }
+
+  // 机关触发：栅栏整组倒塌。动画播完变成「地上的印子」（不再挡路，但保留地形记忆）。
+  function collapseFences(opens) {
+    if (!opens || !opens.length) return;
+    for (var i = 0; i < opens.length; i++) {
+      var el = fenceEls[opens[i]];
+      if (!el || el.classList.contains('collapse')) continue;
+      el.classList.add('collapse');
+      (function (node) {
+        setTimeout(function () {
+          if (!node.parentNode) return;
+          node.classList.remove('collapse');
+          node.classList.add('down');
+        }, 520);
+      })(el);
+    }
+  }
+
+  function render() {
+    var pv = preview();
+    var legal = state.done ? [] : legalMoves();
+    var legalMap = {};
+    for (var i = 0; i < legal.length; i++) legalMap[key(legal[i].p)] = legal[i];
+    var risky = {};
+    if (!state.done) {
+      var rc = riskyCells();
+      for (var r = 0; r < rc.length; r++) risky[key(rc[r])] = 1;
+    }
+    var multi = state.cs.length > 1;
+    // 预测中的猫落点
+    var ghostMap = {};
+    if (pv && pv.cs2) {
+      for (var g = 0; g < pv.cs2.length; g++) {
+        if (!eq(pv.cs2[g], state.cs[g])) ghostMap[key(pv.cs2[g])] = g;
+      }
+    }
+
+    for (var y = 0; y < level.H; y++) {
+      for (var x = 0; x < level.W; x++) {
+        var c = cells[y][x];
+        c.mark.className = 'mark';
+        c.ring.className = 'ring';
+        c.piece.className = 'piece';
+        c.piece.textContent = '';
+        c.piece.removeAttribute('data-i');
+
+        var ci = catAt([x, y]);
+        if (ci >= 0) {
+          c.piece.classList.add('cat');
+          c.piece.appendChild(faceEl('🐱'));
+          if (multi) {
+            c.piece.classList.add('multi');
+            c.piece.setAttribute('data-i', ci);
+            var badge = document.createElement('i');
+            badge.className = 'catIdx';
+            badge.textContent = ci + 1;
+            c.piece.appendChild(badge);
+          }
+        } else if (eq(state.m, [x, y])) {
+          c.piece.classList.add('mouse');
+          c.piece.appendChild(faceEl('🐭'));
+        } else if (ghostMap[key([x, y])] !== undefined) {
+          // 悬停预览的猫落点影子（浅、呼吸弱一点）
+          c.piece.classList.add('ghost');
+          // 若这一格同时也是开局预告的落点，保留预告标记，免得呼吸节奏忽然换掉
+          if (previewGhosts && previewGhosts.some(function (g) { return eq(g, [x, y]); })) {
+            c.piece.classList.add('previewGhost');
+          }
+          c.piece.appendChild(ghostMarkEl());
+          c.piece.appendChild(faceEl('🐱'));
+          if (multi) {
+            c.piece.classList.add('multi');
+            c.piece.setAttribute('data-i', ghostMap[key([x, y])]);
+          }
+        } else if (previewGhosts && previewGhosts.some(function (g) { return eq(g, [x, y]); })) {
+          // 开局预告的猫落点影子：和悬停影子同形，用 previewGhost 做独立呼吸节奏
+          c.piece.classList.add('ghost', 'previewGhost');
+          c.piece.appendChild(ghostMarkEl());
+          c.piece.appendChild(faceEl('🐱'));
+          if (multi) {
+            c.piece.classList.add('multi');
+            var pgi = previewGhosts.findIndex(function (g) { return eq(g, [x, y]); });
+            if (pgi >= 0) c.piece.setAttribute('data-i', pgi);
+          }
+        } else if (boxAt([x, y])) {
+          // 箱子：不显示 📦 字符在 piece 里（用 ::before），只挂 class
+          c.piece.classList.add('box');
+        }
+
+        var o = legalMap[key([x, y])];
+        // 桌面端给可走格一个 pointer 光标（.cell.canGo 只在宽屏媒体查询里生效）
+        c.el.classList.toggle('canGo', !!o);
+        if (o) {
+          if (lv.isHole(o.p)) {
+            c.mark.classList.add('goal');
+          } else {
+            c.mark.classList.add(risky[key(o.p)] ? 'risky' : 'legal');
+          }
+        }
+
+        if (pv && eq(pv.target, [x, y])) c.ring.classList.add('hover');
+        // ===== 分阶段教学高亮（只加视觉，不动规则）=====
+        // 防御：tut.on 可能来自上一关（有 tutorialStages 的 L1），而本关没有该字段。
+        // 直接下标会抛 TypeError 并中断 render，整关棋子都画不出来。
+        if (tut.on && !state.done && level.tutorialStages) {
+          var tk = level.tutorialStages[tut.idx];
+          if (tk === 'move') {
+            // 阶段一：把每个合法相邻格都点亮成金色脉冲圈，
+            // 让玩家一眼看出「这些地方能走」，并且覆盖键盘/点击两种操作。
+            if (o && !lv.isHole(o.p)) c.ring.classList.add('hint');
+          } else if (tk === 'cat' || tk === 'free') {
+            // 阶段二/三不再给猫画任何框或箭头 —— 猫的位置变化已由
+            // 走位残影（showCatTrail）表达，画框是多余的「箭头语义」。
+            // 这里刻意留空，只保留阶段一的「可走格」高亮。
+          }
+        }
+        // 悬停时箱子将被推到的位置：给一个金色虚圈，让玩家看清推到哪
+        if (pv && pv.boxTo && eq(pv.boxTo, [x, y]) && !boxAt([x, y])) {
+          c.mark.classList.add('boxTarget');
+        }
+        if (hintCell && eq(hintCell, [x, y])) c.ring.classList.add('hint');
+        // 猫原地不动（被卡住）的提示红点：多猫时每只被卡的猫都显示
+        // 例外：机关关里被铁笼锁住的猫不算「卡住」——它从开局就没动过，
+        // 弹气泡喊「卡住了…出不来抓你」等于把谜底提前说穿，必须静音。
+        if (!state.done && ci >= 0 && state.stuckCats.indexOf(ci) >= 0 && !isCagedCat(ci)) {
+          c.ring.classList.add('blocked');
+          // 头顶气泡「卡住了！」挂在猫的 piece 上（render 时 piece 重建，猫走了气泡自然跟着走/消失）
+          // 猫在最顶行时气泡会顶到棋盘外被 overflow 裁掉 → 翻到脚下，箭头朝上
+          var bub = document.createElement('i');
+          bub.className = 'catBubble' + (y === 0 ? ' below' : '');
+          bub.textContent = '卡住了…';
+          c.piece.appendChild(bub);
+          // 教学关以弹窗讲解为主，气泡会跟弹窗抢注意力 → 静音，只留红点和 shake
+          if (!seenBlockedTip && !level.tutorial) {
+            seenBlockedTip = true;
+            setLine('猫：卡住了…（被栏杆挡住，出不来抓你）', 3200);
+          }
+        }
+      }
+    }
+
+    // ===== 悬停/按住时的猫动向：用影子，不用箭头 =====
+    // 玩家指着某个合法格（还没松手）时，pr.cs2 就是「走这步猫会到哪」。
+    // 影子本身在 render() 里由 ghostMap 渲染；这里只负责给它打上「这是悬停预览」的强呼吸标记。
+    syncHoverGhosts(pv);
+
+    statsEl.textContent = state.moves + ' 步 · 最少 ' + level.par + ' · ' +
+      '●'.repeat(level.diff || 1) + '○'.repeat(5 - (level.diff || 1));
+    undoBtn.disabled = state.done || !state.history.length;
+  }
+
+  // 悬停预览的猫影子：影子在 render() 里已经由 ghostMap 渲染出来了，
+  // 这里只负责给它加 hoverGhost（更明显的呼吸）。
+  // 注意：只增不减 —— 绝不能在这里清 previewGhost，那是「开局预告」的影子，
+  // 清掉就等于预告影子一闪就没（早期版本踩过这个坑）。
+  function syncHoverGhosts(pv) {
+    var olds = boardEl.querySelectorAll('.piece.hoverGhost');
+    for (var i = 0; i < olds.length; i++) olds[i].classList.remove('hoverGhost');
+    if (!pv || !pv.cs2 || state.done) return;
+    for (var j = 0; j < pv.cs2.length; j++) {
+      var to = pv.cs2[j];
+      if (!to || eq(state.cs[j], to)) continue; // 这只猫没动（被卡住），不留影子
+      var cell = cells[to[1]] && cells[to[1]][to[0]];
+      if (cell && cell.piece.classList.contains('ghost')) {
+        cell.piece.classList.add('hoverGhost');
+      }
+    }
+  }
+
+  // 机关未触发、且这只猫从开局到现在一步没动过 → 它是被机关锁住的，不是「被玩家卡住」。
+  // 这种「卡」不能给气泡/提示（会剧透机关），触发之后才恢复正常反馈。
+  function isCagedCat(ci) {
+    if (!lv.triggers || !lv.triggers.length) return false;
+    if (firedTriggers.length) return false;
+    var start = (level.cats || [level.cat])[ci];
+    return !!start && eq(state.cs[ci], start);
+  }
+
+  function faceEl(ch) {
+    var s = document.createElement('span');
+    s.className = 'face';
+    s.textContent = ch;
+    return s;
+  }
+
+  // 影子的虚线圈：告诉玩家「这是一只猫可能会到的位置」，不是第二只猫
+  function ghostMarkEl() {
+    var i = document.createElement('i');
+    i.className = 'ghostMark';
+    return i;
+  }
+
+  function popAt(p) {
+    if (!p) return;
+    var cell = cells[p[1]] && cells[p[1]][p[0]];
+    if (!cell || !cell.piece.animate) return;
+    cell.piece.animate(
+      [{ transform: 'scale(.55)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }],
+      { duration: 250, easing: 'ease-out' }
+    );
+  }
+
+  function shakeAt(p) {
+    if (!p) return;
+    var cell = cells[p[1]] && cells[p[1]][p[0]];
+    if (!cell || !cell.piece.animate) return;
+    cell.piece.animate(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }],
+      { duration: 260, easing: 'ease-out' }
+    );
+  }
+
+  // 箱子被推动后的落定动画：从推动起点滑到终点再回弹一下
+  function popBox(to) {
+    if (!to) return;
+    var cell = cells[to[1]] && cells[to[1]][to[0]];
+    if (!cell || !cell.piece.animate) return;
+    cell.piece.animate(
+      [
+        { transform: 'scale(1.22) rotate(2deg)' },
+        { transform: 'scale(.92) rotate(-1.5deg)' },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 320, easing: 'cubic-bezier(.2,.8,.3,1.2)' }
+    );
+  }
+
+  function commit(target) {
+    if (state.done || !isLegal(target)) return;
+    var dir = dirBetween(state.m, target);
+    if (!dir) return;
+
+    // 先在「走之前」的位置算出推箱/传送结果，再改 state
+    var bsAfter = state.bs.map(copy);
+    var pushed = -1;
+    var portaled = false; // 这一步是否触发了传送
+    var to = copy(target); // 传送门落点（无门时 = target）
+    {
+      var st0 = lv.mouseStep(state.m, dir, state.bs, state.cs);
+      if (st0.ok) {
+        bsAfter = st0.boxes.map(copy);
+        if (st0.pushed !== undefined) pushed = st0.pushed;
+        if (st0.to && !eq(st0.to, target)) { to = st0.to.slice(); portaled = true; }
+      }
+    }
+    var pushInfo = pushed >= 0 ? { from: copy(state.bs[pushed]), to: copy(bsAfter[pushed]) } : null;
+
+    state.history.push({
+      m: copy(state.m),
+      cs: copyCats(state.cs),
+      bs: state.bs.map(copy),
+      ph: state.ph,
+      moves: state.moves,
+      lastDir: state.lastDir,
+      stuckCats: state.stuckCats.slice(),
+      fired: firedTriggers.slice(),
+    });
+
+    state.bs = bsAfter;
+    state.m = copy(to);
+    state.moves += 1;
+    state.lastDir = dir;
+    armed = null;
+    hover = null;
+    if (hintCell) { hintCell = null; if (hintTimer) clearTimeout(hintTimer); }
+    scheduleDeadCheck();
+
+    if (lv.isHole(to)) {
+      state.done = true;
+      state.stuckCats = [];
+      render();
+      popAt(to);
+      setLine('');
+      sfx('win');
+      buzz(30);
+      showWin();
+      return;
+    }
+
+    var prevCats = copyCats(state.cs);
+    clearCatPreview();   // 玩家真的走了一步 → 预告箭头撤掉，换成真实走位
+
+    // ===== 机关：踩中 → 整组栅栏立刻打开（地形同步切换，猫因此在同一回合就能被放出来）=====
+    var firedNow = [];
+    var ti = triggerIndexAt(to);
+    if (ti >= 0 && firedTriggers.indexOf(ti) < 0) {
+      firedTriggers.push(ti);
+      lv.setFired(firedTriggers);
+      firedNow.push(ti);
+    }
+
+    var pr = predict(to, dir, state.bs);
+    state.cs = pr.cs;
+    state.stuckCats = pr.stuckIdx;
+    state.ph = (state.ph + 1) % lv.phaseCount;
+    render();
+
+    // 机关反馈：把开关点亮、栅栏整层倒塌、屏幕震一下、低音轰鸣
+    if (firedNow.length) {
+      for (var fi = 0; fi < firedNow.length; fi++) {
+        var tEl = cells_trig[firedNow[fi]];
+        if (tEl) {
+          tEl.classList.add('fired');
+          (function (n) { setTimeout(function () { if (n.parentNode) n.remove(); }, 600); })(tEl);
+        }
+        collapseFences(lv.triggers[firedNow[fi]].opens);
+      }
+      shakeScreen();
+      sfx('quake');
+      buzz([26, 40, 26, 70, 55]);
+      setLine('咔——！机关落下，全场的栅栏一起塌了', 3000, true);
+    }
+
+    popAt(to);
+    if (portaled) sfx('portal');
+    if (pushInfo) { popBox(pushInfo.to); sfx('push'); buzz(24); }
+
+    if (pr.caught) {
+      state.done = true;
+      render();
+      sfx('lose');
+      buzz(60);
+      showLose('被猫抓住了');
+      return;
+    }
+
+    // 猫落位：不再画箭头。走位本身由「残影」表达 ——
+    // 在猫的旧位置留一枚迅速淡出的影子，玩家看到「它从这儿挪到了那儿」。
+    for (var i = 0; i < pr.cs.length; i++) {
+      if (!eq(prevCats[i], pr.cs[i])) showCatTrail(prevCats[i]);
+    }
+
+    // 卡猫反馈：猫说话口吻（被栏杆挡住出不来抓老鼠），区分箱子/门/同伴
+    // 提示 2.5s 内不被普通步覆盖（玩家走得快时也能看清发生了什么）
+    var stuckIdx = pr.stuckIdx;
+    // 机关关里还没出笼的猫：它本来就走不了，不该算「卡住」，也不该给音效和台词
+    var cagedIdx = [];
+    if (lv.triggers && lv.triggers.length && !firedTriggers.length) {
+      cagedIdx = stuckIdx.filter(function (i) { return isCagedCat(i); });
+      stuckIdx = stuckIdx.filter(function (i) { return !isCagedCat(i); });
+    }
+    if (cagedIdx.length && !stuckIdx.length) {
+      // 全场只有「关在笼里的猫」不动 → 什么都不说，安静走你的路
+      for (var pc = 0; pc < pr.cs.length; pc++) popAt(pr.cs[pc]);
+    }
+    if (stuckIdx.length) {
+      for (var s = 0; s < stuckIdx.length; s++) shakeAt(pr.cs[stuckIdx[s]]);
+      sfx('block');
+      buzz(18);
+      var byCat = stuckIdx.some(function (i) { return pr.why[i] === 'cat'; });
+      var byBox = stuckIdx.some(function (i) { return pr.why[i] === 'box'; });
+      var byPortal = stuckIdx.some(function (i) { return pr.why[i] === 'portal'; });
+      var msg;
+      var allStuck = stuckIdx.length === pr.cs.length;
+      var portalNote = byPortal ? '（猫不进转接门）' : '';
+      if (pr.cs.length === 1) {
+        msg = byBox ? '猫：箱子挡住了…出不来！' : byPortal ? '猫：这门…钻不进去！' : '猫：卡住了…被栏杆挡住，出不来抓你！';
+      } else if (allStuck) {
+        msg = byBox ? '两只猫：箱子挡住了…全出不来！' : byPortal ? '两只猫：门进不去…全卡住了！' : (byCat ? '两只猫：挤住了…谁都动不了！' : '两只猫：卡住了…被栏杆挡住，出不来抓你！');
+      } else if (stuckIdx.length === 1) {
+        msg = byBox
+          ? '猫 ' + (stuckIdx[0] + 1) + '：箱子挡住了…出不来！'
+          : (byPortal
+            ? '猫 ' + (stuckIdx[0] + 1) + '：这门钻不进去！' + portalNote
+            : (byCat
+              ? '猫 ' + (stuckIdx[0] + 1) + '：被另一只猫挡住了…'
+              : '猫 ' + (stuckIdx[0] + 1) + '：卡住了…出不来抓你！'));
+      } else {
+        msg = '猫 ' + stuckIdx.map(function (i) { return i + 1; }).join('、') + '：卡住了…出不来抓你！' + portalNote;
+      }
+      setLine(msg, 2500, true);
+    } else {
+      for (var p2 = 0; p2 < pr.cs.length; p2++) popAt(pr.cs[p2]);
+      if (!lineIsSticky()) setLine('');
+    }
+    sfx('move');
+    if (stuckIdx.length < pr.cs.length) setTimeout(function () { sfx('cat'); }, 90);
+    // 分阶段教学推进：必须在猫走完、走位箭头播完之后再做，
+    // 否则阶段文案会被上面的「卡猫/普通步」提示覆盖掉。
+    if (tut.on) {
+      // 等猫走位动画（约 120ms）结束，玩家才看得清「它动了」，这时再换提示
+      setTimeout(function () { tutAfterMove(); }, 150);
+    }
+    refreshMouseGuideIfNeeded();
+
+    if (!legalMoves().length) {
+      state.done = true;
+      render();
+      sfx('lose');
+      buzz(60);
+      showLose('无路可走了');
+    }
+  }
+
+  // ===== 连走（点远处格子 → 画路径 → 确认 → 逐步走，猫每步追） =====
+  var pathConfirmEl = document.getElementById('pathConfirm');
+  var pathStepsEl = document.getElementById('pathSteps');
+  var pathGoBtn = document.getElementById('pathGo');
+  var pathNoBtn = document.getElementById('pathNo');
+  var pathCancelBtn = document.getElementById('pathCancel');
+  var pendingPath = null;   // [p1, p2, ...] 待确认的路径（格心坐标）
+  var pathPlaying = false;  // 连走执行中（锁输入）
+
+  // BFS 找一条从 state.m 到 target 的可行路径：
+  // 猫占据格是障碍；箱子格若推得动也算可走（用 mouseStep 校验）；
+  // 传送门格可走（落点是门的另一端，路径断开处由渲染画弧）——
+  // 简化处理：门格当作普通节点，路径经过门时玩家会看到瞬移。
+  function findPath(target) {
+    if (eq(state.m, target)) return null;
+    var start = copy(state.m);
+    var dist = {};
+    var prev = {};
+    var q = [start];
+    dist[key(start)] = 0;
+    for (var i = 0; i < q.length; i++) {
+      var cur = q[i];
+      if (eq(cur, target)) break;
+      var opts = lv.neighbors(cur);
+      for (var j = 0; j < opts.length; j++) {
+        var o = opts[j];
+        var k = key(o.p);
+        if (dist[k] !== undefined) continue;
+        // 猫占据格不能走
+        if (anyCatAt(o.p)) continue;
+        // 洞可以走（路径终点可以不是洞，中途经过洞直接算到站）
+        if (lv.isHole(o.p)) {
+          dist[k] = dist[key(cur)] + 1;
+          prev[k] = cur;
+          q.push(o.p);
+          continue;
+        }
+        // 箱子：推得动才走
+        if (hasBoxes()) {
+          var st = lv.mouseStep(cur, o.dir, state.bs, state.cs);
+          if (!st.ok) continue;
+        }
+        dist[k] = dist[key(cur)] + 1;
+        prev[k] = cur;
+        q.push(o.p);
+      }
+    }
+    if (dist[key(target)] === undefined) return null;
+    // 回溯路径
+    var path = [copy(target)];
+    var cur2 = target;
+    while (!eq(cur2, start)) {
+      cur2 = prev[key(cur2)];
+      path.unshift(copy(cur2));
+    }
+    return path;
+  }
+
+  // 画路径（点 + 头部大点）；返回创建的 DOM 便于清理
+  function drawPath(path) {
+    clearPathVisual();
+    for (var i = 1; i < path.length; i++) {
+      var el = document.createElement('i');
+      el.className = 'pathDots' + (i === path.length - 1 ? ' head' : '');
+      el.style.left = ((path[i][0] + 0.5) / level.W * 100) + '%';
+      el.style.top = ((path[i][1] + 0.5) / level.H * 100) + '%';
+      boardEl.appendChild(el);
+    }
+  }
+
+  function clearPathVisual() {
+    var dots = boardEl.querySelectorAll('.pathDots');
+    for (var i = 0; i < dots.length; i++) dots[i].remove();
+  }
+
+  function askPath(target) {
+    var path = findPath(target);
+    if (!path || path.length < 2) {
+      setLine('到不了那格——路上有墙或猫', 1600);
+      return;
+    }
+    pendingPath = path;
+    drawPath(path);
+    pathStepsEl.textContent = String(path.length - 1);
+    pathConfirmEl.classList.remove('hidden');
+    sfx('tick');
+  }
+
+  function closePathConfirm() {
+    pathConfirmEl.classList.add('hidden');
+    pendingPath = null;
+    clearPathVisual();
+  }
+
+  // 执行连走：逐步 commit（复用完整走法逻辑——历史、卡猫、抓捕、传送全部生效）
+  function playPath() {
+    if (!pendingPath || pathPlaying || state.done) { closePathConfirm(); return; }
+    var path = pendingPath;
+    pathConfirmEl.classList.add('hidden');
+    pendingPath = null;
+    clearPathVisual();
+    pathPlaying = true;
+    var i = 1;
+    function stepOne() {
+      if (state.done || i >= path.length) {
+        pathPlaying = false;
+        if (!state.done) setLine('连走结束', 1200);
+        return;
+      }
+      var target = path[i];
+      // 猫可能挪到了路径中间：那格不再合法 → 停住，玩家接管
+      if (!isLegal(target)) {
+        pathPlaying = false;
+        setLine('路被猫挡住了——后面的自己走', 2000);
+        return;
+      }
+      commit(target);
+      i++;
+      // 抓到了 / 到洞了：commit 内部已经收尾
+      if (state.done) { pathPlaying = false; return; }
+      setTimeout(stepOne, 240);
+    }
+    stepOne();
+  }
+
+  pathGoBtn.addEventListener('click', playPath);
+  pathNoBtn.addEventListener('click', closePathConfirm);
+  pathCancelBtn.addEventListener('click', closePathConfirm);
+
+  // 老鼠路径引导：从当前位置画最优解的金色箭头（教「往哪走」）
+  // v0.15.4：从「只有第 1 关」扩到「每种机制首次出现那一关」——
+  // 玩家点名要求：箱子 / 闸门 / 双猫 第一次出现时也要像第一关那样有箭头，
+  // 否则新机制只靠弹窗文字讲，看不懂就不想玩了。
+  // 判定不写死 id：本关带 guideArrow: true 就画（关卡数据里标），
+  // 好处是以后重排 id 不会把引导弄丢（v0.15.4 刚重排过一次）。
+  // 箭头常驻显示（不自动消失）——教学弹窗挡在棋盘上时也在画，
+  // 玩家读完关掉弹窗仍能看到路，走对了才撤。
+  var guideTimer = null;
+  function clearMouseGuide() {
+    var old = boardEl.querySelectorAll('.mouseArrow');
+    for (var i = 0; i < old.length; i++) old[i].parentNode.removeChild(old[i]);
+  }
+
+  function drawMouseGuide() {
+    clearMouseGuide();
+    var r = lv.solve(state.m, state.cs, state.bs);
+    if (!r.ok || !r.steps.length) return;
+    // 机制引导关画前 4 步（L1 正好 4 步全程），避免满屏箭头；其余关也只画 4 步
+    var steps = r.steps.slice(0, level.guideSingle ? 1 : 4);
+    var cur = copy(state.m);
+    for (var i2 = 0; i2 < steps.length; i2++) {
+      var d = E.DIRS.filter(function (o) { return o.dir === steps[i2]; })[0];
+      var next = [cur[0] + d.dx, cur[1] + d.dy];
+      showMouseArrow(cur, next, i2);
+      cur = next;
+    }
+  }
+
+  function showMouseArrow(from, to, idx) {
+    var dx = to[0] - from[0];
+    var dy = to[1] - from[1];
+    var el = document.createElement('i');
+    el.className = 'mouseArrow';
+    el.textContent = '➜';
+    var mx = (from[0] + to[0]) / 2 + 0.5;
+    var my = (from[1] + to[1]) / 2 + 0.5;
+    el.style.left = (mx / level.W * 100) + '%';
+    el.style.top = (my / level.H * 100) + '%';
+    var angle = dx > 0 ? 0 : dx < 0 ? 180 : dy > 0 ? 90 : -90;
+    el.style.setProperty('--rot', angle + 'deg');
+    // 错峰呼吸：像水流一样一格一格往洞里淌
+    el.style.setProperty('--dl', (idx * 0.18) + 's');
+    el.style.opacity = idx === 0 ? '1' : '0.85';
+    boardEl.appendChild(el);
+  }
+
+  // 走一步 / 撤销后刷新引导（走偏了也能看到正确路线还剩怎么走）
+  function refreshMouseGuideIfNeeded() {
+    // 玩家要求：箭头只属于老鼠 —— 猫的动向一律用影子表达（见 previewGhosts / ghostMap）。
+    // 所以这里不再因为「分阶段教学」而禁用金色路线，L1 照样画老鼠该怎么走。
+    // 判定改成读关卡数据 guideArrow：L1 与「机制首现关」都标了 true，
+    // 用户要求这些关始终显示箭头（重玩也要有），所以不等通关状态、不看 getRecord。
+    if (!level.guideArrow || state.done) { clearMouseGuide(); return; }
+    // 教学弹窗还开着就先不画，等关掉再画，免得玩家看到的是被遮住的表演
+    if (tutorialEl && !tutorialEl.classList.contains('hidden')) return;
+    if (guideTimer) clearTimeout(guideTimer);
+    guideTimer = setTimeout(drawMouseGuide, 60);
+  }
+
+  function onPick(p) {
+    if (state.done || pathPlaying) return;
+    // 点远处格子（曼哈顿距离 > 1）→ 连走
+    var md = Math.abs(p[0] - state.m[0]) + Math.abs(p[1] - state.m[1]);
+    if (md > 1) {
+      // 已经弹着确认窗时点别处 = 换目标重新画
+      if (!pathConfirmEl.classList.contains('hidden')) { closePathConfirm(); }
+      if (!pendingPath) askPath(p);
+      return;
+    }
+    if (!isLegal(p)) {
+      // 只有「本来选了格子又被取消」时才重置提示，
+      // 否则会抹掉上一步的「猫被卡住」反馈（玩家连点两下同一格就会踩到）
+      if (armed || hover) {
+        armed = null;
+        hover = null;
+        render();
+        setLine(DEFAULT_HINT, 0);
+      }
+      return;
+    }
+    if (IS_TOUCH && TWO_STEP) {
+      if (!armed || !eq(armed, p)) {
+        armed = copy(p);
+        hover = null;
+        render();
+        setLine('再点一次就走这里 · 点别处取消', 0);
+        sfx('tick');
+        return;
+      }
+      armed = null;
+    } else {
+      armed = null;
+      hover = null;
+    }
+    commit(p);
+  }
+
+  function undo() {
+    if (!state.history.length) return;
+    var s = state.history.pop();
+    state.m = copy(s.m);
+    state.cs = copyCats(s.cs);
+    state.bs = (s.bs || []).map(copy);
+    state.ph = s.ph || 0;
+    state.stuckCats = (s.stuckCats || []).slice();
+    state.moves = s.moves;
+    state.lastDir = s.lastDir;
+    state.done = false;
+    armed = null;
+    hover = null;
+    hintCell = null;
+    closePathConfirm();
+    hideOverlay();
+    // 机关回滚：撤销到触发之前，栅栏要重新立起来（整层重建最省事也最不容易错位）
+    var firedBefore = (s.fired || []).slice();
+    if (firedBefore.length !== firedTriggers.length) {
+      firedTriggers = firedBefore;
+      lv.setFired(firedTriggers);
+      rebuildFences();
+    }
+    // 撤销后局面可能重新有解：无解横幅必须立刻重判，否则会挂着「本局失败」骗人
+    resetDeadInfo();
+    scheduleDeadCheck();
+    render();
+    setLine(DEFAULT_HINT, 0);
+    sfx('undo');
+    refreshMouseGuideIfNeeded();
+  }
+
+  // 重建整层栅栏 + 机关开关（撤销机关 / 换关时用）
+  function rebuildFences() {
+    var old = boardEl.querySelector('.fences');
+    if (old) old.remove();
+    var layer = buildFences();
+    boardEl.appendChild(layer);
+    // 开关 DOM 也要一起复原：撤销到触发之前，地上那枚圆盘必须重新出现，
+    // 否则玩家会以为机关已经用过、这关没救了。
+    // 关键：先把棋盘上残留的开关全部摘掉再重建，否则每撤销一次就多出一枚（渲染重叠）。
+    var stale = boardEl.querySelectorAll('.trigger');
+    for (var k = 0; k < stale.length; k++) {
+      if (stale[k].parentNode) stale[k].parentNode.removeChild(stale[k]);
+    }
+    cells_trig = {};
+    for (var i = 0; i < (lv.triggers || []).length; i++) {
+      if (firedTriggers.indexOf(i) >= 0) continue;
+      var at = lv.triggers[i].at;
+      var cell = cells[at[1]] && cells[at[1]][at[0]];
+      if (!cell) continue;
+      var trig = document.createElement('i');
+      trig.className = 'trigger';
+      cell.el.appendChild(trig);
+      cells_trig[i] = trig;
+    }
+  }
+
+  // 清空无解检测状态（撤销 / 重开 / 换关都要走这里）
+  function resetDeadInfo() {
+    if (deadInfo.checkTimer) { clearTimeout(deadInfo.checkTimer); deadInfo.checkTimer = 0; }
+    deadInfo.dead = false;
+    deadInfo.stepsSinceDead = -1;
+    deadInfo.lastSolvable = -1;
+    deadInfo.quote = null;
+    deadInfo.quoteWho = null;
+    hideDeadBanner();
+  }
+
+  function doHint() {
+    if (state.done) return;
+    var r = lv.solve(state.m, state.cs, hasBoxes() ? state.bs : undefined);
+    if (!r.ok) {
+      setLine('这局已经无解了，重来试试', 1800);
+      return;
+    }
+    var d = E.DIRS.filter(function (o) { return o.dir === r.steps[0]; })[0];
+    hintCell = [state.m[0] + d.dx, state.m[1] + d.dy];
+    render();
+    setLine('提示：金色圈那一格', 1700);
+    sfx('tick');
+    if (hintTimer) clearTimeout(hintTimer);
+    hintTimer = setTimeout(function () {
+      hintCell = null;
+      render();
+    }, 1700);
+  }
+
+  function loadLevel(i) {
+    levelIndex = i;
+    level = LEVELS[i];
+    lv = E.makeLevel(level);
+    var startCats = level.cats || [level.cat];
+    state = {
+      m: copy(level.mouse),
+      cs: copyCats(startCats),
+      bs: (level.boxes || []).map(copy),
+      ph: 0,
+      moves: 0,
+      lastDir: null,
+      history: [],
+      done: false,
+      stuckCats: [],
+    };
+    hover = null;
+    armed = null;
+    hintCell = null;
+    firedTriggers = [];
+    cells_trig = {};
+    lv.setFired([]);
+    pathPlaying = false;
+    closePathConfirm();
+    previewGhosts = null;
+    if (hintTimer) clearTimeout(hintTimer);
+    if (lineTimer) clearTimeout(lineTimer);
+    lineStickyUntil = 0;
+    if (deadInfo.checkTimer) { clearTimeout(deadInfo.checkTimer); deadInfo.checkTimer = 0; }
+    resetDeadInfo();
+
+    levelNameEl.textContent = '第 ' + level.id + ' 关 · ' + level.name;
+    // 顶部提示语：一关只能有一个提示（用户要求）。
+    // 有教学弹窗的关，弹窗就是唯一提示 → 顶部条完全隐去；
+    // 没有弹窗的关，顶部条就是唯一提示 → 常显。
+    var hasTut = !!level.tutorial;
+    tipEl.textContent = level.tip;
+    tipEl.dataset.tut = hasTut ? '1' : '0';
+    tipEl.classList.toggle('collapsed', hasTut);
+    tipEl.title = hasTut ? '点开重看本关教学' : '';
+    progress.last = level.id;
+    saveProgress();
+    hideOverlay();
+    closePicker();
+    // 关键顺序：tutReset 必须在 buildBoard/render 之前。
+    // 否则从 L1（有 tutorialStages，tut.on=true）跳到 L2（无 tutorialStages）时，
+    // render() 里读 level.tutorialStages[tut.idx] 会抛 TypeError，
+    // 导致这一关的棋子一个都画不出来 —— 表现为「进了下一关棋盘空白」。
+    tutReset();
+    buildBoard();
+    render();
+    setLine(DEFAULT_HINT, 0);
+    // ===== 分阶段教学（L1 专用）：每次进关都重置，不受「看过一次」限制 =====
+    // 用户明确要求：第一次玩电脑版必须能看到教程。老逻辑用 seenTutorial 永久记忆，
+    // 看过一次就再也不弹，等于教程只对最早期那个存档有效——已废弃。
+    // 注意：tutReset() 已在 buildBoard/render 之前调用过（见上），这里不再重复。
+    var useStages = !!(level.tutorialStages && level.autoTutorial);
+    if (useStages) tutBegin();
+    // L1 专属：画「老鼠怎么走」的金色路径引导（最优解前 4 步，常驻）
+    // 分阶段教学也照画 —— 箭头只属于老鼠，这正是玩家要的对比：
+    // 老鼠有金色箭头指路，猫只有半透明影子。弹窗期间不画，关掉弹窗后补画。
+    // 注意：这里不再带 getRecord(1) 条件，重玩第一关也要有箭头；
+    // v0.15.4 起判定改读 level.guideArrow（机制首现关也标了 true）。
+    if (level.guideArrow) refreshMouseGuideIfNeeded();
+    // 本关是否要预告猫的动向：进关时判定一次（教学关 & 第一次玩）
+    // 必须在 openTutorial 之前算：openTutorial 会顺手把 seenTutorial 置 1。
+    previewWanted = !!(level.tutorialArrows && level.tutorial && !seenTutorial[level.id]);
+    // 真正会弹出教学窗吗？（深链入口 ?lv=N 会静默跳过弹窗，但预告箭头仍该画）
+    // 分阶段教学的关卡：每次进入都弹（不看 seenTutorial），这样新玩家一定看得到。
+    var willShowTutorial = useStages
+      ? true
+      : !!(level.tutorial && level.autoTutorial && !seenTutorial[level.id] && !SUPPRESS_TUT_ONCE);
+    if (useStages) {
+      openTutorial();
+    } else if (level.tutorial && level.autoTutorial && !seenTutorial[level.id]) {
+      if (SUPPRESS_TUT_ONCE) SUPPRESS_TUT_ONCE = false;
+      else openTutorial();
+    }
+    // 一关只能有一个提示（用户要求）：弹窗真的会弹时，顶部提示条必须让位；
+    // 弹窗不会再弹（看过了）的关，顶部条接管，成为这一关唯一的提示。
+    tipEl.classList.toggle('collapsed', hasTut && willShowTutorial);
+    // 开局预告猫的动向（先讲猫怎么走，再让玩家决定鼠怎么走）
+    // 有教学弹窗时不要立刻画：弹窗挡住棋盘，箭头改由 closeTutorial 触发
+    if (!willShowTutorial) scheduleCatPreview();
+  }
+
+  function hideOverlay() {
+    stopFinale();
+    overlay.classList.add('hidden');
+  }
+
+  // ===== 开局预告：猫会怎么走 =====
+  // 教学关进关时，不等玩家落子，先把「如果老鼠走最优解第一步，猫会到哪」渲染成影子。
+  // 玩家看到的是一个半透明猫脸停在猫下一回合的位置 —— 比箭头更能表达「它要过来了」。
+  var previewTimer = 0;
+  // 本关是否要预告（进关那一刻判定一次并记下来）
+  // 不能沿用 seenTutorial：openTutorial() 会顺手把 seenTutorial 置 1，
+  // 之后再查就永远为假 —— 教学关反而一次都画不出预告。
+  var previewWanted = false;
+  // 预告用的猫落点（null = 当前没有预告）
+  var previewGhosts = null;
+
+  function clearCatPreview() {
+    if (previewTimer) { clearTimeout(previewTimer); previewTimer = 0; }
+    // 只清数据，不主动重绘：调用方（commit / startLevel）紧接着都会 render()。
+    previewGhosts = null;
+  }
+
+  function showCatPreview() {
+    if (previewTimer) { clearTimeout(previewTimer); previewTimer = 0; }
+    if (!level.tutorialArrows || state.done) return;
+    if (!previewWanted) return;
+    var startCats = copyCats(state.cs);
+    var r = lv.solve(state.m, startCats, hasBoxes() ? state.bs : undefined, 400000);
+    if (!r.ok || !r.steps.length) return;
+    var dir = r.steps[0];
+    var d = E.DIRS.filter(function (o) { return o.dir === dir; })[0];
+    if (!d) return;
+    var st = lv.mouseStep(state.m, dir, state.bs, state.cs);
+    if (!st.ok) return;
+    var to = (st.to && !eq(st.to, state.m)) ? st.to : [state.m[0] + d.dx, state.m[1] + d.dy];
+    var bs = (st.boxes || state.bs);
+    var pr = predict(to, dir, bs);
+    // 只留下「真的会动」的猫，没动的猫不留影子（否则像幽灵分身）
+    previewGhosts = [];
+    for (var i = 0; i < pr.cs.length; i++) {
+      if (!eq(startCats[i], pr.cs[i])) previewGhosts.push(pr.cs[i].slice());
+    }
+    if (previewGhosts.length) render();
+  }
+
+  function scheduleCatPreview() {
+    clearCatPreview();
+    if (!level.tutorialArrows || state.done) return;
+    if (!previewWanted) return;
+    previewTimer = setTimeout(showCatPreview, 900);
+  }
+
+  function buildPicker() {
+    var groups = [];
+    var byChapter = {};
+    for (var i = 0; i < LEVELS.length; i++) {
+      var l = LEVELS[i];
+      var k = l.chapter || (l.W + 'x' + l.H);
+      if (!byChapter[k]) { byChapter[k] = []; groups.push(k); }
+      byChapter[k].push({ index: i, level: l });
+    }
+    pickerBody.innerHTML = '';
+    var pickerSubEl = document.getElementById('pickerSub');
+    if (pickerSubEl) pickerSubEl.textContent = LEVELS.length + ' 关全部开放，按章节挑着玩';
+    var cleared = 0;
+    var totalStars = 0;
+    for (var id in progress.levels) {
+      if (!Object.prototype.hasOwnProperty.call(progress.levels, id)) continue;
+      var r = progress.levels[id];
+      if (r && r.steps) { cleared++; totalStars += Number(r.stars) || 0; }
+    }
+    pickerStats.textContent = '已通关 ' + cleared + ' / ' + LEVELS.length + ' · ★ ' + totalStars + ' / ' + (LEVELS.length * 3);
+
+    groups.forEach(function (k) {
+      var sec = document.createElement('div');
+      sec.className = 'group';
+      var h = document.createElement('h3');
+      h.textContent = k;
+      var grid = document.createElement('div');
+      grid.className = 'grid';
+      byChapter[k].forEach(function (item) {
+        var rec = getRecord(item.level.id);
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip';
+        b.dataset.index = item.index;
+        b.title = '第 ' + item.level.id + ' 关 · ' + item.level.name + '（最少 ' + item.level.par + ' 步）' +
+          (rec ? ' · 最佳 ' + rec.steps + ' 步' : ' · 未通关');
+        var num = document.createElement('b');
+        num.textContent = item.level.id;
+        var name = document.createElement('span');
+        name.textContent = item.level.name;
+        var starLine = document.createElement('i');
+        starLine.textContent = rec ? '★★★☆☆☆'.slice(3 - (Number(rec.stars) || 1), 6 - (Number(rec.stars) || 1)) : '';
+        var diffLine = document.createElement('i');
+        diffLine.className = 'diffLine';
+        diffLine.textContent = '●'.repeat(item.level.diff || 1) + '○'.repeat(5 - (item.level.diff || 1));
+        diffLine.title = '难度 ' + (item.level.diff || 1) + '/5';
+        b.appendChild(num);
+        b.appendChild(name);
+        b.appendChild(starLine);
+        b.appendChild(diffLine);
+        b.addEventListener('click', function () {
+          loadLevel(item.index);
+          closePicker();
+        });
+        grid.appendChild(b);
+      });
+      sec.appendChild(h);
+      sec.appendChild(grid);
+      pickerBody.appendChild(sec);
+    });
+  }
+
+  function updatePicker() {
+    var chips = pickerBody.querySelectorAll('.chip');
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle('current', Number(chips[i].dataset.index) === levelIndex);
+    }
+  }
+
+  function openPicker() {
+    buildPicker();
+    updatePicker();
+    picker.classList.remove('hidden');
+  }
+
+  function closePicker() {
+    picker.classList.add('hidden');
+  }
+
+  function playFinale(kind, face, fx) {
+    finaleEl.className = 'finale show ' + kind;
+    finaleFace.textContent = face;
+    var fxs = finaleEl.querySelectorAll('.fx');
+    for (var i = 0; i < fxs.length; i++) fxs[i].textContent = fx[i % fx.length];
+    ovTitle.classList.toggle('pop', kind === 'win');
+  }
+
+  function stopFinale() {
+    finaleEl.className = 'finale';
+    ovTitle.classList.remove('pop');
+  }
+
+  function showWin() {
+    // 收尾：胜利分支在 commit 里是提前 return 的，不会走到 refreshMouseGuideIfNeeded，
+    // 最后一步的引导箭头会留在棋盘上（被弹窗盖住看不见，但重建关卡时可能残留）。
+    clearMouseGuide();
+    var result = recordWin();
+    var stars = starsFor(state.moves, level.par);
+    var last = levelIndex === LEVELS.length - 1;
+    var bestNote = result.prev === null
+      ? ' · 首次通关'
+      : (result.isBest ? ' · 新纪录！' : ' · 最佳 ' + result.rec.steps + ' 步');
+    playFinale('win', '🐭🏠', ['⭐', '✨', '🌟', '🎉']);
+    ovTitle.textContent = last ? '全部通关！' : '回家啦！';
+    ovText.textContent = '第 ' + level.id + ' 关 · ' + state.moves + ' 步（最少 ' + level.par + ' 步）' +
+      bestNote + (last ? '。' + LEVELS.length + ' 关都过了。' : '');
+    ovStars.textContent = '★★★☆☆☆'.slice(3 - stars, 6 - stars);
+    ovUndo.style.display = 'none';
+    ovRetry.style.display = '';
+    ovNext.style.display = '';
+    ovNext.textContent = last ? '再玩一次' : '下一关';
+    overlay.classList.remove('hidden');
+  }
+
+  function showLose(reason) {
+    playFinale('lose', '😭', ['💧', '💦']);
+    ovTitle.textContent = '被猫抓住了';
+    ovText.textContent = reason + '。退回一步再想想。';
+    ovStars.textContent = '';
+    ovUndo.style.display = state.history.length ? '' : 'none';
+    ovRetry.style.display = '';
+    ovNext.style.display = 'none';
+    overlay.classList.remove('hidden');
+  }
+
+  // 放弃结局：温和的「这一关先不玩了」（选关面板放弃当前关时触发）
+  function showQuit() {
+    playFinale('quit', '🐭🌙', ['💧', '🌧', '💧']);
+    ovTitle.textContent = '这一关先放着吧';
+    ovText.textContent = '不着急，随时可以回来接着挑战。';
+    ovStars.textContent = '';
+    ovUndo.style.display = 'none';
+    ovRetry.style.display = '';
+    ovNext.style.display = 'none';
+    overlay.classList.remove('hidden');
+  }
+
+  function tone(freq, dur, type, vol, delay) {
+    if (muted) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) actx = new AC();
+      if (actx.state === 'suspended') actx.resume();
+      var t0 = actx.currentTime + (delay || 0);
+      var o = actx.createOscillator();
+      var g = actx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.04, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(actx.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.03);
+    } catch (e) {}
+  }
+
+  function buzz(ms) {
+    if (!settings.buzz) return;
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+  }
+
+  function sfx(name) {
+    // 走步：原来 520Hz 三角波像指甲敲屏幕。现在用极低的 220Hz 正弦 + 短促衰减，
+  // 音量压到 0.012，听感是「脚掌轻轻落在地板上」而不是「哒」。
+  if (name === 'move') tone(220, 0.07, 'sine', 0.012);
+    else if (name === 'cat') tone(160, 0.14, 'sine', 0.018);
+    else if (name === 'block') { tone(150, 0.09, 'square', 0.05); tone(95, 0.16, 'sawtooth', 0.045, 0.05); }
+    else if (name === 'undo') { tone(300, 0.07, 'sine', 0.04); tone(240, 0.08, 'sine', 0.04, 0.06); }
+    else if (name === 'tick') tone(880, 0.05, 'sine', 0.035);
+    else if (name === 'win') { tone(523, 0.12, 'triangle', 0.06); tone(659, 0.12, 'triangle', 0.06, 0.1); tone(784, 0.22, 'triangle', 0.06, 0.2); }
+    else if (name === 'lose') { tone(300, 0.12, 'sawtooth', 0.05); tone(235, 0.14, 'sawtooth', 0.05, 0.12); tone(170, 0.26, 'sawtooth', 0.045, 0.26); }
+    // 推箱：低频「咚」+ 木质「咔哒」，模拟箱子蹭地板
+    else if (name === 'push') { tone(110, 0.1, 'square', 0.06); tone(220, 0.05, 'triangle', 0.05, 0.02); }
+    // 传送门：上滑的「嗖」声（正弦扫频感觉）
+    else if (name === 'portal') { tone(392, 0.08, 'sine', 0.05); tone(523, 0.07, 'sine', 0.05, 0.05); tone(698, 0.1, 'sine', 0.05, 0.1); }
+    // 机关落闸：低频轰鸣 + 一串木栅断裂声
+    else if (name === 'quake') {
+      tone(58, 0.5, 'sawtooth', 0.07);
+      tone(82, 0.36, 'square', 0.045, 0.04);
+      tone(140, 0.2, 'triangle', 0.05, 0.09);
+      tone(96, 0.14, 'square', 0.04, 0.2);
+      tone(72, 0.2, 'sawtooth', 0.05, 0.3);
+    }
+  }
+
+  // 机关触发时的全屏轻震（CSS transform 走 WAAPI，不干扰布局）
+  function shakeScreen() {
+    var wrap = boardEl.parentNode;
+    if (!wrap || !wrap.animate) return;
+    wrap.animate(
+      [
+        { transform: 'translate(0,0)' }, { transform: 'translate(-5px,3px)' },
+        { transform: 'translate(4px,-3px)' }, { transform: 'translate(-3px,-2px)' },
+        { transform: 'translate(2px,2px)' }, { transform: 'translate(0,0)' },
+      ],
+      { duration: 420, easing: 'ease-out' }
+    );
+  }
+
+  // ---------- 背景音乐（程序化，无音频文件） ----------
+  // 缓慢的「猫在踱步」小调：稀疏琶音 + 长音贝斯，绝大部分留白。
+  // 早期版本 265ms 一步（≈226 BPM 八分音符）被反馈"太急"——追击游戏里
+  // 心跳都跟着快，反而催人乱走。现在放慢到 460ms，且每小节只响 4 个音。
+  var BGM = (function () {
+    var playing = false;
+    var timer = null;
+    var master = null;
+    var step = 0;
+    // 12 步一循环：C 大调五声音阶，第 5/9 步留空（0 = 休止），避免连续推进感
+    var MELODY = [523, 0, 587, 0, 659, 0, 587, 0, 523, 0, 440, 0];
+    var BASS = [131, 0, 0, 0, 147, 0, 0, 0, 123, 0, 0, 0];
+    var STEP_MS = 620; // ≈97 BPM 的八分音符，且一半是休止 → 实际听感很慢，只当空气
+
+    function ensureCtx() {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!actx) actx = new AC();
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    }
+
+    function note(freq, t0, dur, type, vol) {
+      var o = actx.createOscillator();
+      var g = actx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(master);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    }
+
+    function tickFn() {
+      if (!playing) return;
+      var t0 = actx.currentTime + 0.02;
+      var i = step % 12;
+      var ph = Math.floor(step / 12) % 3; // 3 轮循环，最后一轮才抬一点
+      var m = MELODY[i];
+      // 0 = 休止：留白是这一版"不急"的关键
+      if (m) {
+        // 正弦波 + 长衰减：三角波的尖角会让高音发"亮"，正弦更像远处的音乐盒
+        note(m * (ph === 2 ? 1.25 : 1), t0, 0.95, 'sine', 0.016);
+      }
+      if (BASS[i]) note(BASS[i], t0, 1.6, 'sine', 0.026);
+      // 每 12 步（一整轮）才点一下，不制造节拍感
+      if (i === 0) note(1318, t0, 0.22, 'sine', 0.005);
+      step++;
+    }
+
+    function start() {
+      if (playing) return;
+      var ctx = ensureCtx();
+      if (!ctx) return;
+      if (!master) {
+        master = actx.createGain();
+        master.gain.value = 0.26;
+        master.connect(actx.destination);
+      }
+      playing = true;
+      step = 0;
+      timer = setInterval(tickFn, STEP_MS);
+    }
+
+    function stop() {
+      playing = false;
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+
+    // 浏览器自动播放限制：首次用户交互（任意 pointerdown）后再尝试启动
+    function tryResume() {
+      if (!settings.music || playing) return;
+      var ctx = ensureCtx();
+      if (ctx && actx.state === 'running') start();
+    }
+
+    return {
+      start: start,
+      stop: stop,
+      set: function (on) { on ? tryResume() : stop(); },
+      tryResume: tryResume,
+    };
+  })();
+
+  // 首次任意交互尝试启动 BGM（浏览器 autoplay 政策）
+  document.addEventListener('pointerdown', function onFirstInteract() {
+    BGM.tryResume();
+    document.removeEventListener('pointerdown', onFirstInteract);
+  });
+
+  boardEl.addEventListener('pointerdown', function (e) {
+    if (!IS_TOUCH && e.pointerType !== 'touch') return;
+    swipeStart = { x: e.clientX, y: e.clientY, t: Date.now(), cell: cellSizePx() };
+  });
+
+  // 滑动阈值不能写死 22px：小屏上一个格子才 53px，22px 已经超过 1/3 格，
+    // 手指落下去稍微偏一点就被判成"滑动"，想点两下预览反而直接走了一步。
+    // 滑动意图是"往某个方向推一格"，所以阈值取半格左右（0.45），并夹在 16~34px：
+    //   - 小于半格 → 手指抖动（常见 10~25px）会被误判成滑动
+    //   - 太大     → 真的要滑动反而推不动
+    // 另外要求动作够快（<600ms），按住慢慢挪不算滑动。
+  function swipeThreshold(cellPx) {
+    var base = cellPx * 0.45;
+    return Math.max(16, Math.min(34, base));
+  }
+
+  function cellSizePx() {
+    var c = cells[0] && cells[0][0];
+    if (!c) return 60;
+    var r = c.el.getBoundingClientRect();
+    return r.width || 60;
+  }
+
+  boardEl.addEventListener('pointerup', function (e) {
+    if (!swipeStart) return;
+    var dx = e.clientX - swipeStart.x;
+    var dy = e.clientY - swipeStart.y;
+    var dt = Date.now() - swipeStart.t;
+    var thr = swipeThreshold(swipeStart.cell || cellSizePx());
+    swipeStart = null;
+    var ax = Math.abs(dx);
+    var ay = Math.abs(dy);
+    if (Math.max(ax, ay) < thr) return;
+    if (dt > 600) return;
+    suppressClickUntil = Date.now() + 500;
+    var dir = ax > ay ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U');
+    if (pathPlaying) return;
+    var d = E.DIRS.filter(function (o) { return o.dir === dir; })[0];
+    var t = [state.m[0] + d.dx, state.m[1] + d.dy];
+    if (isLegal(t)) { hover = null; armed = null; commit(t); }
+  });
+
+  boardEl.addEventListener('pointercancel', function () { swipeStart = null; });
+
+  boardEl.addEventListener('click', function (e) {
+    if (Date.now() < suppressClickUntil) return;
+    var el = e.target.closest ? e.target.closest('.cell') : null;
+    if (!el) return;
+    onPick([Number(el.dataset.x), Number(el.dataset.y)]);
+  });
+
+  boardEl.addEventListener('pointerleave', function () {
+    swipeStart = null;
+    if (!IS_TOUCH && hover) { hover = null; render(); }
+  });
+
+  undoBtn.addEventListener('click', undo);
+  resetBtn.addEventListener('click', function () { loadLevel(levelIndex); });
+  hintBtn.addEventListener('click', doHint);
+  levelBtn.addEventListener('click', openPicker);
+  ovPick.addEventListener('click', openPicker);
+  pickerClose.addEventListener('click', closePicker);
+  document.getElementById('quitBtn').addEventListener('click', function () {
+    closePicker();
+    showQuit();
+    sfx('undo');
+  });
+  pickerReset.addEventListener('click', resetProgress);
+  picker.addEventListener('click', function (e) {
+    if (e.target === picker) closePicker();
+  });
+  tutClose.addEventListener('click', closeTutorial);
+  tutOk.addEventListener('click', closeTutorial);
+  tutorialEl.addEventListener('click', function (e) {
+    if (e.target === tutorialEl) closeTutorial();
+  });
+  tipEl.addEventListener('click', function () {
+    if (level.tutorial && !tipEl.classList.contains('collapsed')) openTutorial();
+  });
+  soundBtn.addEventListener('click', function () {
+    muted = !muted;
+    soundBtn.textContent = muted ? '音效 关' : '音效 开';
+    if (!muted) sfx('tick');
+  });
+
+  // ---------- 设置面板 ----------
+  var setBtn = document.getElementById('setBtn');
+  var settingsPanel = document.getElementById('settingsPanel');
+  var setClose = document.getElementById('setClose');
+  var setOk = document.getElementById('setOk');
+  var setMusic = document.getElementById('setMusic');
+  var setTap = document.getElementById('setTap');
+  var setBuzz = document.getElementById('setBuzz');
+  var setModeHint = document.getElementById('setModeHint');
+
+  function syncSetUI() {
+    setMusic.checked = !!settings.music;
+    setTap.checked = !!settings.tapMove;
+    setBuzz.checked = !!settings.buzz;
+    if (IS_TOUCH) {
+      setModeHint.textContent = settings.tapMove ? '（当前：点一下就走）' : '（当前：点两下才走）';
+    } else {
+      setModeHint.textContent = '（仅触屏生效）';
+    }
+  }
+
+  function openSettings() {
+    syncSetUI();
+    settingsPanel.classList.remove('hidden');
+  }
+  function closeSettings() {
+    settingsPanel.classList.add('hidden');
+  }
+
+  setBtn.addEventListener('click', openSettings);
+  setClose.addEventListener('click', closeSettings);
+  setOk.addEventListener('click', closeSettings);
+  settingsPanel.addEventListener('click', function (e) {
+    if (e.target === settingsPanel) closeSettings();
+  });
+  setMusic.addEventListener('change', function () {
+    settings.music = setMusic.checked;
+    saveSettings();
+    BGM.set(settings.music);
+  });
+  setTap.addEventListener('change', function () {
+    settings.tapMove = setTap.checked;
+    saveSettings();
+    // 立即生效：刷新提示行与两段式状态
+    TWO_STEP = IS_TOUCH && !settings.tapMove;
+    armed = null;
+    DEFAULT_HINT = IS_TOUCH
+      ? (TWO_STEP ? '点一下预览，再点一下确认 · 或者滑动直接走' : '点格子直接走 · 滑动也行')
+      : '方向键直接走 · 悬停看猫的下一步 · Z 撤销';
+    syncSetUI();
+    setLine(DEFAULT_HINT, 0);
+    render();
+  });
+  setBuzz.addEventListener('change', function () {
+    settings.buzz = setBuzz.checked;
+    saveSettings();
+    if (settings.buzz) buzz(20);
+  });
+
+  ovUndo.addEventListener('click', undo);
+  ovRetry.addEventListener('click', function () { loadLevel(levelIndex); });
+  ovNext.addEventListener('click', function () {
+    if (levelIndex < LEVELS.length - 1) loadLevel(levelIndex + 1);
+    else loadLevel(0);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (!tutorialEl.classList.contains('hidden')) {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        closeTutorial();
+      }
+      return;
+    }
+    // 连走确认窗：Enter 出发 / Esc 取消
+    if (!pathConfirmEl.classList.contains('hidden')) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playPath(); }
+      else if (e.key === 'Escape') { e.preventDefault(); closePathConfirm(); }
+      return;
+    }
+    if (!picker.classList.contains('hidden')) {
+      if (e.key === 'Escape') { e.preventDefault(); closePicker(); }
+      return;
+    }
+    if (!overlay.classList.contains('hidden')) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        ovNext.style.display === 'none' ? ovRetry.click() : ovNext.click();
+      }
+      return;
+    }
+    if (pathPlaying) return; // 连走执行中锁键盘
+    var map = {
+      ArrowUp: 'U', w: 'U', W: 'U',
+      ArrowDown: 'D', s: 'D', S: 'D',
+      ArrowLeft: 'L', a: 'L', A: 'L',
+      ArrowRight: 'R', d: 'R', D: 'R',
+    };
+    var dir = map[e.key];
+    if (dir) {
+      e.preventDefault();
+      var d = E.DIRS.filter(function (o) { return o.dir === dir; })[0];
+      var t = [state.m[0] + d.dx, state.m[1] + d.dy];
+      if (isLegal(t)) { hover = null; armed = null; commit(t); }
+      return;
+    }
+    if (e.key === 'z' || e.key === 'Z') { e.preventDefault(); undo(); }
+    else if (e.key === 'r' || e.key === 'R') { e.preventDefault(); loadLevel(levelIndex); }
+    else if (e.key === 'h' || e.key === 'H') { e.preventDefault(); doHint(); }
+    else if (e.key === 'l' || e.key === 'L') { e.preventDefault(); openPicker(); }
+    else if (e.key === 'Escape') {
+      armed = null;
+      hover = null;
+      if (pendingPath) closePathConfirm();
+      render();
+      setLine(DEFAULT_HINT, 0);
+    }
+  });
+
+// 关卡 id 与数组下标不再等价（v0.12.6 章内重排），必须走 indexOfId
+  function indexOfId(id) {
+    for (var i = 0; i < LEVELS.length; i++) if (LEVELS[i].id === id) return i;
+    return -1;
+  }
+
+  var mStart = /[?&]lv=(\d+)/.exec(location.search);
+  var startLevel;
+  if (mStart) {
+    // ?lv=N 里 N 是关卡 id（对玩家而言就是关卡编号），不是数组下标
+    startLevel = indexOfId(Number(mStart[1]));
+  } else {
+    startLevel = progress.last ? indexOfId(progress.last) : 0;
+  }
+  if (!(startLevel >= 0 && startLevel < LEVELS.length)) startLevel = 0;
+  loadLevel(startLevel);
+
+  // 若设置里音乐已开，页面加载即尝试启动（被浏览器拦住也无妨，首次交互会再试）
+  BGM.tryResume();
+})();
+</script>
+</body>
+</html>

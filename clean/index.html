@@ -1,0 +1,3078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#241f3d">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧹</text></svg>">
+<title>CLEAN · 拖地大师</title>
+<style>
+:root{--cell:48px;--gap:2px}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{height:100%}
+/* height + overflow:hidden：整页严格一屏。桌面端不允许出现纵向滚动条，
+   高度预算由 fit() 统一分配（棋盘和左侧栏都在预算内），窄屏在下面的媒体查询里放开。 */
+body{height:100vh;height:100dvh;min-height:0;font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;background:#241f3d;color:#f2effa;display:flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;margin:0 0 7px;width:100%;max-width:470px;min-width:0;flex:0 0 auto}
+header h1{font-size:19px;font-weight:800;letter-spacing:1px;text-shadow:0 2px 10px rgba(0,0,0,.4);white-space:nowrap;flex:0 0 auto}
+header h1 small{font-family:Consolas,monospace;font-size:10px;color:#9d92c9;font-weight:400;margin-left:6px;letter-spacing:3px;vertical-align:2px}
+#lvnav{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0;flex:0 1 auto}
+#lvname{font-size:13px;color:#cfc7ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+/* 三个状态框：值 + 标签并排（原来是上下两行，光 HUD 就吃掉 73px 高度）。
+   收窄 + 压扁之后 HUD 约 32px，省下的高度全给棋盘。 */
+#hud{display:flex;align-items:stretch;gap:5px;width:100%;max-width:470px;margin-bottom:6px;flex:0 0 auto}
+.stat{flex:1 1 0;display:flex;align-items:baseline;justify-content:center;gap:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:3px 8px;text-align:center;min-width:0;overflow:hidden}
+.stat .v{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.35;white-space:nowrap}
+.stat .v .k{font-size:11px;color:#9d92c9;margin-left:1px}
+.stat .k{font-size:10.5px;color:#9d92c9;letter-spacing:.3px;white-space:nowrap;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+#goalV{font-size:11px;line-height:1.35;color:#e8d9a8;font-weight:700;white-space:nowrap}
+#stepsV.warn{color:#ffcf6e}
+#stepsV.danger{color:#ff8d6e}
+#bar{height:4px;width:100%;max-width:470px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden;margin-bottom:7px;flex:0 0 auto}
+#barFill{height:100%;width:0;background:linear-gradient(90deg,#7be3a2,#b7f06e);border-radius:3px;transition:width .15s,background .3s}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:10px;color:#f2effa;background:rgba(255,255,255,.08)}
+.btn{border:1px solid rgba(255,255,255,.14);padding:8px 14px;font-size:14px;transition:.15s}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn:active{transform:scale(.95)}
+.btn.primary{background:linear-gradient(140deg,#ffd76e,#f5a83c);color:#3d2b12;font-weight:800;border:1px solid transparent;box-shadow:0 4px 14px rgba(245,168,60,.35)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn:disabled{opacity:.35;cursor:default;transform:none}
+.btn.hintbtn{border-color:rgba(255,184,110,.55);color:#ffd9a8;background:rgba(255,184,110,.12)}
+.btn.pencilbtn{border-color:rgba(130,190,255,.55);color:#b9d9ff;background:rgba(130,190,255,.12)}
+.btn.pencilbtn.on{background:linear-gradient(140deg,#8ec2ff,#5e9ae8);color:#0c2a4a;font-weight:800;border-color:transparent}
+.btn.pencilbtn.ready{background:linear-gradient(140deg,#8ff0b7,#4fc985);color:#0d2b1b;font-weight:800;border-color:transparent;box-shadow:0 0 0 2px rgba(143,240,183,.28),0 4px 14px rgba(80,200,130,.28);animation:readypulse 1.6s ease-in-out infinite}
+@keyframes readypulse{50%{box-shadow:0 0 0 5px rgba(143,240,183,.12),0 4px 14px rgba(80,200,130,.2)}}
+.btn.hintbtn.on{background:linear-gradient(140deg,#ffb86e,#f08748);color:#3d2410;font-weight:800;border-color:transparent}
+.mini{width:34px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;font-size:15px}
+.kk{opacity:.5;font-size:11px;font-family:Consolas,monospace;margin-left:3px}
+#boardwrap{position:relative;padding:9px;border-radius:16px;background:linear-gradient(150deg,#7a5c40,#5c4128 60%,#6b4c30);box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.18),inset 0 -3px 0 rgba(0,0,0,.25);max-width:100%;overflow-x:auto;overflow-y:hidden;flex:0 0 auto}
+#boardwrap.enter{animation:enter .3s ease}
+@keyframes enter{from{opacity:0;transform:scale(.95)}}
+#board{position:relative;display:grid;grid-template-columns:repeat(var(--cols),var(--cell));grid-auto-rows:var(--cell);gap:var(--gap);border-radius:8px;overflow:hidden;background:rgba(0,0,0,.25);touch-action:none;cursor:pointer}
+.tile{border-radius:3px}
+.tile.wall{background:linear-gradient(160deg,#54402d,#3f2f20);box-shadow:inset 0 3px 0 rgba(255,255,255,.07),inset 0 -3px 0 rgba(0,0,0,.3)}
+.tile.wall::after{content:attr(data-f);display:flex;align-items:center;justify-content:center;width:100%;height:100%;font-size:calc(var(--cell)*.5);opacity:.85;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5)) saturate(.9)}
+.tile.floor{background-color:#cbb38a;box-shadow:inset 0 0 0 1px rgba(120,90,50,.12)}
+.tile.floor.alt{background-color:#c4ab7f}
+.tile.floor.start{box-shadow:inset 0 0 0 2px rgba(255,215,110,.35)}
+/* 死角：走不进去的孤立格。用高饱和琥珀色描边 + 叉号，压在地面纹理之上，
+   否则玩家根本分不清它和普通脏格，会以为是自己还没走到的路。 */
+.tile.floor.sealed{position:relative}
+.tile.floor.sealed::before{content:"";position:absolute;inset:0;border:3px solid rgba(255,176,80,.95);border-radius:3px;box-shadow:inset 0 0 12px rgba(255,140,40,.55);pointer-events:none;z-index:4;box-sizing:border-box}
+.tile.floor.sealed::after{content:"🔒";position:absolute;right:1px;bottom:0;font-size:calc(var(--cell)*.34);line-height:1;pointer-events:none;z-index:5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+.tile.floor.dirty{background-image:radial-gradient(circle at 26% 30%,rgba(94,62,39,.5) 0 16%,transparent 19%),radial-gradient(circle at 72% 62%,rgba(94,62,39,.42) 0 20%,transparent 24%),radial-gradient(circle at 55% 18%,rgba(70,45,25,.35) 0 10%,transparent 13%),radial-gradient(circle at 18% 78%,rgba(70,45,25,.3) 0 9%,transparent 12%)}
+.tile.floor.clean{position:relative;background-color:#e9eff5;background-image:linear-gradient(135deg,rgba(255,255,255,.85) 0 18%,rgba(255,255,255,0) 38%),linear-gradient(315deg,rgba(190,215,232,.5),rgba(255,255,255,.1))}
+.tile.floor.clean.start{box-shadow:inset 0 0 0 2px rgba(123,227,162,.4)}
+.tile.floor.clean::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.8) 46%,transparent 60%);transform:translateX(-70%);opacity:0}
+.tile.floor.clean.fresh::after{animation:shine .55s ease-out}
+.tile.floor.clean.fresh{animation:pop .4s ease}
+@keyframes shine{0%{transform:translateX(-70%);opacity:0}25%{opacity:1}100%{transform:translateX(70%);opacity:0}}
+@keyframes pop{0%{filter:brightness(1.9) saturate(.6)}100%{filter:none}}
+#player{position:absolute;left:0;top:0;width:var(--cell);height:var(--cell);z-index:6;pointer-events:none;transform:translate(calc(var(--px)*(var(--cell) + var(--gap))),calc(var(--py)*(var(--cell) + var(--gap))));transition:transform .12s cubic-bezier(.35,.8,.35,1);will-change:transform}
+#player.notrans{transition:none}
+#rot{width:100%;height:100%;display:flex;align-items:center;justify-content:center;transition:transform .12s ease}
+#skin{font-size:calc(var(--cell)*.72);line-height:1;filter:drop-shadow(0 3px 4px rgba(0,0,0,.45));animation:idle 2.2s ease-in-out infinite}
+@keyframes idle{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-5%) scale(1.04)}}
+#skin.bumpU{animation:bU .16s ease}
+#skin.bumpD{animation:bD .16s ease}
+#skin.bumpL{animation:bL .16s ease}
+#skin.bumpR{animation:bR .16s ease}
+@keyframes bU{40%{transform:translateY(-22%)}}
+@keyframes bD{40%{transform:translateY(22%)}}
+@keyframes bL{40%{transform:translateX(-22%)}}
+@keyframes bR{40%{transform:translateX(22%)}}
+#mech{display:none;width:100%;margin:0;padding:6px 8px;border-radius:10px;background:rgba(255,215,110,.1);border:1px solid rgba(255,215,110,.3);font-size:11.5px;line-height:1.5;color:#ffe6ad;text-align:left}
+#mech.show{display:block}
+#mech b{color:#ffd76e}
+/* 机制分行：一关可能有多个机制，每个都能展开三步引导 */
+.mrow+.mrow{margin-top:4px;padding-top:4px;border-top:1px dashed rgba(255,215,110,.22)}
+.mhead{display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;row-gap:1px}
+.mhead .mico{font-size:13px;line-height:1.4;flex:0 0 auto}
+.mhead b{flex:0 0 auto}
+.mrule{flex:1 1 132px;color:#f0dfb4;min-width:0}
+.mbtn{flex:0 0 auto;font-size:11px;font-weight:800;padding:1px 8px;border-radius:999px;background:rgba(255,215,110,.16);border:1px solid rgba(255,215,110,.4);color:#ffd76e;cursor:pointer;line-height:1.7}
+.mbtn:hover{background:rgba(255,215,110,.28)}
+ol.msteps{margin:4px 0 0;padding-left:17px;color:#ffe6ad;font-size:11px;line-height:1.65}
+/* 未展开的机制只留一行摘要：多机制关卡（如"清洁剂+泥地"）两条都摊开会把棋盘挤出屏幕 */
+#mech .mrow:not(.open) .mrule{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+#mech .mrow:not(.open) .mbtn{opacity:.85}
+#mech .mrow:not(.open){opacity:.86}
+ol.msteps li::marker{color:#ffd76e;font-weight:800}
+/* 反向穿过单向门的反馈 */
+.tile.deny{animation:deny .34s ease}
+@keyframes deny{0%,100%{filter:none}25%{filter:brightness(1.5) sepia(.5) hue-rotate(-28deg) saturate(2.4);box-shadow:inset 0 0 0 2px rgba(255,96,86,.9)}}
+/* 轻提示浮层（门反了、泥溅了、砖碎了都用它） */
+/* max-width + 允许换行：toast 原本 white-space:nowrap 且不限宽，文字一长（如泥溅提示）
+   就会比 4×4 小棋盘还宽，把 #boardwrap 横向撑出滚动条。 */
+#toast{position:absolute;left:50%;bottom:8%;transform:translateX(-50%) translateY(8px);padding:6px 12px;border-radius:10px;background:rgba(28,18,42,.94);border:1px solid rgba(255,120,110,.55);color:#ffd9d2;font-size:12.5px;font-weight:700;max-width:calc(100% - 18px);text-align:center;line-height:1.4;box-sizing:border-box;opacity:0;pointer-events:none;z-index:30;transition:opacity .14s ease,transform .14s ease}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 连击浮字 */
+/* 连击震屏 */
+#board.shk{animation:shk .19s ease}
+@keyframes shk{0%,100%{transform:translate(0,0)}25%{transform:translate(calc(var(--shake,2px)*-1),calc(var(--shake,2px)*.5))}60%{transform:translate(var(--shake,2px),calc(var(--shake,2px)*-.6))}}
+/* 脚上带泥：扫把以斜杠上挂个泥点 */
+#skin.muddy{filter:drop-shadow(0 3px 4px rgba(0,0,0,.45)) sepia(.5) saturate(1.5) hue-rotate(-12deg)}
+#skin.muddy::after{content:/🥾/;position:absolute;right:-2px;bottom:-2px;font-size:.42em;line-height:1}
+#skin{position:relative}
+/* 面板关闭按钮（选关/查看关卡后能退出） */
+#panel{position:relative}
+.pclose{position:absolute;right:10px;top:10px;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#d9d2f0;cursor:pointer;line-height:1}
+.pclose:hover{background:rgba(255,90,90,.3);border-color:rgba(255,120,120,.5);color:#ffd9d2}
+.tile.floor.box{position:relative;background-color:#c9b78f;background-image:none}
+.tile.floor.box .obj{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--cell)*.58);line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));z-index:2}
+.tile.floor.box.dusty .obj{filter:grayscale(.5) saturate(.55) brightness(.85) drop-shadow(0 2px 3px rgba(0,0,0,.45))}
+.tile.floor.box .tag{position:absolute;right:1px;bottom:0;font-size:calc(var(--cell)*.19);font-weight:800;line-height:1;padding:1px 3px;border-radius:4px;background:rgba(36,31,61,.72);color:#ffd76e;z-index:3}
+.tile.floor.box.dusty .tag{color:#e6d2a4}
+.tile.floor.cleaner{position:relative}
+.tile.floor.cleaner .obj{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--cell)*.55);line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));z-index:2}
+.tile.floor.cleaner.used .obj{opacity:.32;filter:grayscale(1)}
+.tile.floor.cleaner::before{content:"";position:absolute;inset:0;border:2px dashed rgba(123,227,162,.55);border-radius:3px;z-index:1}
+.tile.floor.door{position:relative}
+.tile.floor.door .obj{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--cell)*.5);line-height:1;z-index:2;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+/* 门的方向角标：一眼看出这扇门只允许往哪边走 */
+.tile.floor.door .darr{position:absolute;font-size:calc(var(--cell)*.3);line-height:1;font-weight:900;color:#3d2b12;background:linear-gradient(140deg,#ffd76e,#f0a83c);border-radius:50%;padding:calc(var(--cell)*.055) calc(var(--cell)*.075);z-index:3;box-shadow:0 1px 3px rgba(0,0,0,.45)}
+.tile.floor.door .darr.dr{right:0;bottom:1px}
+.tile.floor.door .darr.dl{left:0;bottom:1px}
+.tile.floor.door .darr.du{left:50%;top:0;transform:translateX(-50%)}
+.tile.floor.door .darr.dd{left:50%;bottom:0;transform:translateX(-50%)}
+.tile.floor.door{background:linear-gradient(160deg,rgba(255,215,110,.16),rgba(255,184,110,.10))}
+.tile.floor.frag{position:relative}
+.tile.floor.frag .obj{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--cell)*.5);line-height:1;z-index:2;opacity:.85}
+.tile.floor.frag{background:linear-gradient(160deg,rgba(140,200,255,.18),rgba(140,200,255,.08))}
+.tile.floor.frag-broken{background:repeating-linear-gradient(48deg,rgba(150,160,190,.26) 0 2px,rgba(60,70,95,.30) 2px 4px),linear-gradient(160deg,rgba(110,120,150,.24),rgba(60,68,95,.26));box-shadow:inset 0 0 0 2px rgba(255,110,100,.45)}
+.tile.floor.frag-broken .obj{opacity:.32}
+/* 脆砖碎裂瞬间：先亮一下再塌下去，让"砖没了"这件事看得见 */
+.tile.floor.crack{animation:crack .42s ease}
+@keyframes crack{0%{transform:scale(1)}30%{transform:scale(1.14);filter:brightness(1.9)}55%{transform:scale(.9) rotate(-2deg)}100%{transform:scale(1)}}
+.btn.dashon{background:linear-gradient(140deg,#8ff0b7,#5fd08d);color:#13321f;font-weight:800;border-color:transparent}
+.routecard{margin:12px auto 0;width:min(82%,300px);background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:7px}
+.routecard svg{width:100%;height:auto;display:block;border-radius:6px}
+#hintSvg{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+#controls{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap;justify-content:center;max-width:600px;flex:0 0 auto}
+/* 棋盘 + 左侧信息栏：提示不再压在棋盘上方，玩的时候视线不被挡 */
+/* 棋盘要落在整页正中。侧栏在流内时，flex 内容其实是「侧栏 + 棋盘」，
+   整体居中会把棋盘往右推半个侧栏宽。做法是在棋盘右侧补一块【与侧栏等宽】的
+   空白占位（::after）——内容变成「侧栏 + 棋盘 + 等宽占位」，三者求和居中时
+   棋盘中心正好落在 #stage 中心，同时侧栏仍然紧挨棋盘左侧，不会飘到屏幕边缘。
+   窗口偏窄时不取消占位，而是把侧栏分档收窄（286 → 236 → 190，见 fit() 的 SIDE_TIERS），
+   这样棋盘在任何宽度下都保持居中，代价只是侧栏文字更挤。 */
+#stage{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;max-width:100%;flex:1 1 auto;min-height:0;position:relative}
+#stage::after{content:"";flex:0 0 var(--sideW,286px);width:var(--sideW,286px);align-self:stretch;pointer-events:none}
+/* 超宽盘面（列数 > 14）：900px 装不下，格子会被压到 24px 看不清。
+   放宽舞台并让侧栏变窄，把宽度优先让给棋盘。 */
+#stage.wide{max-width:1280px}
+/* 预算由 fit() 写入 max-height。内容（教程 + 机制 + 提示）超长时在栏内滚动，
+   绝不把棋盘和底部按钮顶出视口——这是"整页一屏"的关键。 */
+#side{flex:0 0 var(--sideW,286px);width:var(--sideW,286px);display:flex;flex-direction:column;gap:6px;position:relative;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
+#side::-webkit-scrollbar{width:6px}
+#side::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:3px}
+#side::-webkit-scrollbar-track{background:transparent}
+#hint{margin-top:0;font-size:12px;color:#9d92c9;text-align:left;max-width:none;line-height:1.55}
+/* 逐步教程：一次只显示一步，做完自动进下一步 */
+#tut{display:none;background:linear-gradient(160deg,rgba(140,200,255,.16),rgba(110,150,255,.08));border:1px solid rgba(140,190,255,.42);border-radius:11px;padding:8px 10px;text-align:left}
+#tut.show{display:block}
+#tut .ttop{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#bfe0ff;letter-spacing:.5px}
+#tut .tdots{margin-left:auto;display:flex;gap:3px}
+#tut .tdot{width:5px;height:5px;border-radius:50%;background:rgba(190,220,255,.28)}
+#tut .tdot.on{background:#8ec2ff}
+#tut .tdot.done{background:rgba(143,240,183,.85)}
+#tut .tstep{margin-top:5px;font-size:12.5px;line-height:1.55;color:#e8f2ff;font-weight:600}
+#tut .tstep b{color:#ffd76e}
+#tut .tk{display:inline-block;margin-top:5px;font-size:11px;color:#a8c4e8;font-family:Consolas,monospace;background:rgba(0,0,0,.22);border-radius:5px;padding:2px 6px}
+#tut .twait{margin-top:7px;font-size:11.5px;color:#9dd7b6;font-weight:700;display:flex;align-items:center;gap:5px}
+#tut .twait::before{content:"";width:6px;height:6px;border-radius:50%;background:#7be3a2;animation:tpulse 1.1s ease-in-out infinite}
+@keyframes tpulse{50%{opacity:.25}}
+#tut.pulse{animation:tutpulse .5s ease}
+@keyframes tutpulse{40%{transform:scale(1.02);filter:brightness(1.25)}}
+#tut .tnext{margin-top:6px;width:100%;font-size:12px;font-weight:800;padding:5px;border-radius:7px;background:linear-gradient(140deg,#8ec2ff,#5e9ae8);color:#0c2a4a;border:none;cursor:pointer}
+#tut .tskip{margin-top:4px;width:100%;font-size:10.5px;padding:3px;border-radius:6px;background:transparent;color:#8f9fc4;border:1px solid rgba(255,255,255,.14);cursor:pointer}
+/* 教程高亮：目标格呼吸描边，玩家一眼知道该点哪 */
+.tile.tuthint{animation:tuthint 1.15s ease-in-out infinite;position:relative;z-index:3}
+@keyframes tuthint{0%,100%{box-shadow:inset 0 0 0 2px rgba(140,200,255,.55)}50%{box-shadow:inset 0 0 0 3px rgba(190,230,255,.95),0 0 12px rgba(140,200,255,.6)}}
+#hint b{color:#ffd76e}
+#hint .draftwarn{color:#ff9a7a}
+.draftgo{animation:draftpulse 1.5s ease-in-out infinite}
+@keyframes draftpulse{0%,100%{opacity:.35;r:var(--r0,9)}50%{opacity:.9}}
+#hint .sols{color:#8f84bd}
+.tile.tap{box-shadow:inset 0 0 0 2px rgba(255,215,110,.9);animation:tapflash .5s ease}
+@keyframes tapflash{0%{filter:brightness(1.55)}100%{filter:none}}
+@media (pointer:coarse){
+header,#hud,#bar,#mech,#controls{max-width:820px}
+#side{max-height:none!important;overflow-y:visible}
+.kk{display:none}
+body{padding:4px 4px calc(10px + env(safe-area-inset-bottom))}
+header{margin:0 0 6px}
+#boardwrap{padding:3px;border-radius:12px;display:flex;justify-content:center}
+#boardwrap.enter{padding:3px}
+#hud{margin-bottom:5px;gap:6px}
+.stat{padding:4px 6px;border-radius:10px}
+.stat .v{font-size:18px}
+#bar{margin-bottom:6px}
+#controls{margin-top:8px;gap:6px}
+#controls .btn{padding:7px 11px;font-size:13px}
+#hint{font-size:12px;max-width:none}
+}
+/* 窄屏 / 手机：侧栏落到棋盘下方，横排会挤压棋盘 */
+@media (max-width:760px){
+/* 手机上棋盘 + 侧栏必然超过一屏，放开纵向滚动，侧栏取消高度上限 */
+body{height:auto;min-height:100%;overflow-y:auto;overflow-x:hidden}
+#stage{flex:0 0 auto;flex-direction:column-reverse;align-items:center;gap:8px;max-width:100%}
+#side{flex:0 0 auto;width:100%;max-width:600px;position:static;order:-1;max-height:none!important;overflow-y:visible}
+#side #mech{margin-bottom:0}
+#hint{text-align:center}
+}
+#overlay{position:fixed;inset:0;background:rgba(18,14,32,.8);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:100;opacity:0;pointer-events:none;transition:opacity .22s;padding:16px}
+#overlay.show{opacity:1;pointer-events:auto}
+#panel{width:min(92vw,400px);max-height:88vh;overflow-y:auto;background:linear-gradient(165deg,#3c3260,#2a2346);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:26px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.55);transform:translateY(14px) scale(.95);transition:transform .25s cubic-bezier(.2,.9,.3,1.2)}
+#overlay.show #panel{transform:none}
+#panel h2{font-size:22px;margin-bottom:6px}
+#panel .stars{font-size:40px;letter-spacing:6px;margin:10px 0;height:56px}
+#panel .stars span{display:inline-block;opacity:0;transform:scale(0) rotate(-30deg)}
+#overlay.show #panel .stars span{animation:starpop .45s cubic-bezier(.2,.9,.3,1.4) forwards}
+#panel .stars span:nth-child(2){animation-delay:.16s}
+#panel .stars span:nth-child(3){animation-delay:.32s}
+#panel .stars span.dim{filter:grayscale(1) brightness(.55)}
+@keyframes starpop{to{opacity:1;transform:scale(1) rotate(0)}}
+#panel .row{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+#panel .meta{font-size:13px;color:#b3a9d6;line-height:1.8}
+#panel .meta b{color:#ffd76e}
+#panel .rec{color:#7be3a2;font-weight:700}
+#panel .small{font-size:11px;color:#8f84bd;line-height:1.6;margin-top:8px}
+.chapter{font-size:12px;font-weight:800;color:#ffd76e;letter-spacing:1px;text-align:left;margin:14px 4px 4px;opacity:.9}
+.lvlcard{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;margin:6px 0;cursor:pointer;transition:.15s;text-align:left}
+.lvlcard:hover{background:rgba(255,255,255,.13)}
+.lvlcard.cur{border-color:#ffd76e}
+.lvlcard .num{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none}
+.lvlcard .nm{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lvlcard .nm .pill{font-size:9px;font-weight:800;letter-spacing:.5px;color:#8ff0b7;background:rgba(123,227,162,.14);border:1px solid rgba(123,227,162,.3);border-radius:999px;padding:1px 6px}
+.lvlcard .sub{font-size:11px;color:#8f84bd;margin-top:2px}
+.lvlcard .bt{margin-left:auto;font-size:12px;color:#b3a9d6;text-align:right;white-space:nowrap;flex:none}
+</style>
+</head>
+<body>
+<header>
+<h1>🧹 拖地大师<small>CLEAN</small></h1>
+<div id="lvnav">
+<button class="btn mini" id="hdrPrev">‹</button>
+<span id="lvname">第1关</span>
+<button class="btn mini" id="hdrNext">›</button>
+</div>
+</header>
+<div id="hud">
+<div class="stat"><div class="v"><span id="stepsV">0</span><span class="k" id="stepsT">/0</span></div><div class="k">步数</div></div>
+<div class="stat"><div class="v" id="cleanV">0/0</div><div class="k">已净</div></div>
+<div class="stat"><div id="goalV"></div><div class="k">目标</div></div>
+</div>
+<div id="bar"><div id="barFill"></div></div>
+<div id="stage">
+<div id="side">
+<div id="tut"></div>
+<div id="mech"></div>
+<div id="hint"></div>
+</div>
+<div id="boardwrap">
+<div id="board"></div>
+</div>
+</div>
+<div id="controls">
+<button class="btn" id="btnUndo">↩ 撤销<span class="kk">Z</span></button>
+<button class="btn" id="btnRestart">↻ 重来<span class="kk">R</span></button>
+<button class="btn hintbtn" id="btnHint">💡 提示<span class="kk">H</span></button>
+<button class="btn" id="btnDash" style="display:none">🏃 冲刺</button>
+<button class="btn pencilbtn" id="btnPencil">✏️ 草稿<span class="kk">P</span></button>
+<button class="btn" id="btnLevels">☰ 关卡</button>
+<button class="btn mini" id="muteBtn">🔊</button>
+</div>
+<div id="overlay"><div id="panel"></div></div>
+<script>
+const LEVELS=
+/*LEVELS_BEGIN*/
+[
+ {
+  "name": "第一间教室",
+  "chapter": "第一章 · 新手",
+  "hint": "<b>先动手试试</b>：点棋盘上的空格，扫把就会走过去，走过的地方自动拖干净。把 15 格全走一遍就过关——键盘 ↑↓←→ 或 WASD 也可以。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 15,
+  "two": 16,
+  "limit": 18,
+  "sols": 1200,
+  "capped": false,
+  "more": false,
+  "sol": "DDDRUUURDDDRUUU",
+  "grid": [
+   "S...",
+   "....",
+   "....",
+   "...."
+  ]
+ },
+ {
+  "name": "门厅",
+  "chapter": "第一章 · 新手",
+  "hint": "中间有两根柱子和右下角一摞家具，蛇形推进时别提前钻进去。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 25,
+  "two": 27,
+  "limit": 28,
+  "sols": 4,
+  "capped": false,
+  "more": false,
+  "sol": "DDDRUUURRRDLDRDDDLUULDLLD",
+  "grid": [
+   "S....",
+   "..#..",
+   "..#..",
+   ".....",
+   ".....",
+   ".##.."
+  ]
+ },
+ {
+  "name": "两张课桌",
+  "chapter": "第一章 · 新手",
+  "hint": "课桌拼成了一整条长障碍，把地面分成上下两层。先拖完一层，再从右边穿到另一层。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 27,
+  "two": 29,
+  "limit": 30,
+  "sols": 13,
+  "capped": false,
+  "more": false,
+  "sol": "DRURDRURRDLDRDLDRDLLULDLLUR",
+  "grid": [
+   "S.....",
+   "......",
+   "####..",
+   "####..",
+   "......",
+   "......"
+  ]
+ },
+ {
+  "name": "长教室",
+  "chapter": "第一章 · 新手",
+  "hint": "场地变长了，但思路不变：一条长蛇走到头，再折回来填另一条。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 37,
+  "two": 39,
+  "limit": 40,
+  "sols": 209,
+  "capped": false,
+  "more": false,
+  "sol": "DRURRDLDLDRRRDLLLLDDRURDRURDRUUUUUULD",
+  "grid": [
+   "S.....",
+   "......",
+   "#..##.",
+   "#.....",
+   "......",
+   "......",
+   "......"
+  ]
+ },
+ {
+  "name": "四组课桌",
+  "chapter": "第一章 · 新手",
+  "hint": "顶部又多了两组小柜子。先把上面走通，再顺着中间的缝往下收。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 36,
+  "two": 38,
+  "limit": 39,
+  "sols": 28,
+  "capped": false,
+  "more": false,
+  "sol": "RDLDRDLDRDLDRRUURRUUULURRDDRDLDRDLDR",
+  "grid": [
+   "S.#...#",
+   "..#...#",
+   "..##...",
+   "..##...",
+   ".......",
+   "...##..",
+   "...##.."
+  ]
+ },
+ {
+  "name": "三指走廊",
+  "chapter": "第二章 · 通道",
+  "hint": "三条竖走廊在底部相通。决定先伸哪一根手指，最后要能顺着底部回到起点一侧。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 43,
+  "two": 45,
+  "limit": 47,
+  "sols": 4,
+  "capped": false,
+  "more": false,
+  "sol": "RDLDDDRRDLLDDRURDRRUUUUUUURDDDDDDDRRUUUUUUU",
+  "grid": [
+   "S.##..#.",
+   "..##..#.",
+   ".###..#.",
+   ".###..#.",
+   "...#..#.",
+   "...#..#.",
+   "...#..#.",
+   "........"
+  ]
+ },
+ {
+  "name": "双开门",
+  "chapter": "第二章 · 通道",
+  "hint": "左右两个大厅之间有两个缺口相通。先清空一侧，再从另一个缺口穿回来，别反复来回穿。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 59,
+  "two": 61,
+  "limit": 63,
+  "sols": 280,
+  "capped": false,
+  "more": false,
+  "sol": "DDDDRDLDDRURDRUUUULUUURDDRRUURDDDLDRDDRUUUUUURDDDDDDDLLLUUL",
+  "grid": [
+   "S#..#....",
+   ".#..#....",
+   ".#.......",
+   ".#..#....",
+   "..#.#....",
+   "..#......",
+   "....#....",
+   "....#...."
+  ]
+ },
+ {
+  "name": "回字形",
+  "chapter": "第二章 · 通道",
+  "hint": "中间是一整块绕不过去的区域，只能沿外圈走。外圈很宽，仍然有很多条不同的蛇形路线。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 49,
+  "two": 51,
+  "limit": 53,
+  "sols": 8,
+  "capped": false,
+  "more": false,
+  "sol": "RRRRRDLLLLLDRDLDDDRDLDRRURDRURDRURRULURULURULURUL",
+  "grid": [
+   "S.....#..",
+   "......#..",
+   "..#####..",
+   "..#####..",
+   ".######..",
+   ".######..",
+   "..#####..",
+   ".........",
+   ".......##"
+  ]
+ },
+ {
+  "name": "斜角天井",
+  "chapter": "第二章 · 通道",
+  "hint": "天井偏在右下，先处理离它最近的几边，再绕到最远的角落收尾。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 58,
+  "two": 60,
+  "limit": 62,
+  "sols": 196,
+  "capped": false,
+  "more": false,
+  "sol": "DDDDDDDDRRRRULLLURULURULURULURRDDRRRULURRRDDDLDRDLDRDDLLUR",
+  "grid": [
+   "S...#....",
+   "....#..#.",
+   ".......#.",
+   "...####..",
+   "...####..",
+   "...####..",
+   "...####..",
+   ".....#...",
+   ".....#..."
+  ]
+ },
+ {
+  "name": "蛇形储物间",
+  "chapter": "第二章 · 通道",
+  "hint": "左边有一整面墙，空间像一条盘起来的蛇。顺着长边走，不要提前钻进窄口。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 43,
+  "two": 45,
+  "limit": 47,
+  "sols": 4,
+  "capped": false,
+  "more": false,
+  "sol": "RRDLDRDLDRRURULURRURDDDDDDDLLURUULDLDDLULDL",
+  "grid": [
+   "S..##..",
+   "#......",
+   "#....#.",
+   "#....#.",
+   "#......",
+   "###....",
+   "#......",
+   "......."
+  ]
+ },
+ {
+  "name": "十字花坛",
+  "chapter": "第三章 · 房间",
+  "hint": "花坛变多了，但主干还是十字形。先从一瓣走到对面，再收两侧，最后补中间。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 64,
+  "two": 66,
+  "limit": 68,
+  "sols": 500,
+  "capped": true,
+  "more": true,
+  "sol": "DRURRRRRRRDLLLLLLDDRRDRUURDRURDDDDDDLLURUULDLULLULDDDRDLLLURUULD",
+  "grid": [
+   "S........",
+   ".........",
+   "##.##....",
+   "##.......",
+   "##....##.",
+   ".........",
+   "...##....",
+   "....##...",
+   "....##..."
+  ]
+ },
+ {
+  "name": "三层套房",
+  "chapter": "第三章 · 房间",
+  "hint": "三层房间之间的门有两格宽。规划好从上到下还是从下到上，别在同一层留尾巴。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 58,
+  "two": 60,
+  "limit": 62,
+  "sols": 6,
+  "capped": false,
+  "more": false,
+  "sol": "RRRRRRRRDDLLLULLLLDRRRDRDRRRDLLLDDRRRDLLLLLLLLURRRRUUULDLL",
+  "grid": [
+   "S........",
+   "#.....##.",
+   "#........",
+   "####..###",
+   "###......",
+   "#........",
+   "####..###",
+   ".........",
+   "........."
+  ]
+ },
+ {
+  "name": "风车",
+  "chapter": "第三章 · 房间",
+  "hint": "两块斜对的障碍把地面扭成风车。顺着叶片方向绕，绕完一片再进下一片。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 64,
+  "two": 66,
+  "limit": 68,
+  "sols": 500,
+  "capped": true,
+  "more": true,
+  "sol": "RRRRRRDLLLLLLDDDDDDDRUUUURDDDDRRRRRRULLLLLURULURULURRRDDRDRUUULD",
+  "grid": [
+   "S......##",
+   ".......##",
+   ".##......",
+   ".##..#...",
+   ".....#...",
+   ".....##..",
+   ".....####",
+   ".........",
+   "........."
+  ]
+ },
+ {
+  "name": "百叶窗",
+  "chapter": "第三章 · 房间",
+  "hint": "四组竖条像百叶窗。上下两排之间留了横道，先走哪一排决定了最后能不能合拢。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 47,
+  "two": 49,
+  "limit": 51,
+  "sols": 32,
+  "capped": false,
+  "more": false,
+  "sol": "DDDRUUURRDDDLDLDDLDRRRURDRRRUUUUUUULLDDLDRRDLDD",
+  "grid": [
+   "S...#...",
+   "..#.#.#.",
+   "..#...#.",
+   "........",
+   "#..##...",
+   "#.###.#.",
+   "..#...#.",
+   "........"
+  ]
+ },
+ {
+  "name": "中央天井",
+  "chapter": "第三章 · 房间",
+  "hint": "中间的天井是禁区，外圈可以绕。把外圈当成一个环，选择顺时针或逆时针收尾。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 63,
+  "two": 65,
+  "limit": 68,
+  "sols": 500,
+  "capped": true,
+  "more": true,
+  "sol": "DDDDDDDDRRULURRRRDDRRRULLUUUURDDDRUUUUUULDDLLLUULDDLDDDLUUUUURD",
+  "grid": [
+   "S....##..",
+   ".....##..",
+   ".........",
+   "...###...",
+   "...###...",
+   "...###...",
+   ".........",
+   "...##....",
+   "...##...."
+  ]
+ },
+ {
+  "name": "工字厅",
+  "chapter": "第四章 · 迷宫",
+  "hint": "两条长墙把大厅收成工字形。窄腰只能走一次，先把两头宽厅的顺序安排好。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 60,
+  "two": 62,
+  "limit": 65,
+  "sols": 16,
+  "capped": false,
+  "more": false,
+  "sol": "LDDRURURDRURDRURDDRDDDDDDLLLLLURRRRUUUULDDLUULDLULDDLLDRDDLU",
+  "grid": [
+   ".S......#",
+   "........#",
+   "..#####..",
+   "##.......",
+   "##.......",
+   "...##....",
+   "..#####..",
+   "..#......",
+   "..#......"
+  ]
+ },
+ {
+  "name": "梅花桩",
+  "chapter": "第四章 · 迷宫",
+  "hint": "柱子变多了，单格和长条混在一起。先绕开明显的死角，再把柱子之间的空地补上。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 66,
+  "two": 68,
+  "limit": 71,
+  "sols": 500,
+  "capped": true,
+  "more": true,
+  "sol": "DDRDLDDDDDRUUUURURUUURDRURRRDDLDRDLDRDDDLLLLLLUURDRUULURURDDDDRURD",
+  "grid": [
+   "S##......",
+   ".##...##.",
+   "..#.###..",
+   "......#..",
+   "......#..",
+   "..#...#..",
+   ".........",
+   ".........",
+   "........."
+  ]
+ },
+ {
+  "name": "四方回廊",
+  "chapter": "第四章 · 迷宫",
+  "hint": "四组方形障碍形成四条回廊。可以先顺时针扫一圈，也可以对角交错，路线差别很大。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 54,
+  "two": 56,
+  "limit": 59,
+  "sols": 8,
+  "capped": false,
+  "more": false,
+  "sol": "DDDDRRDLLDDDRRRUURRDDRRRUUULLLLUULURULLURRRDDDDRRRUUUU",
+  "grid": [
+   "S#....##.",
+   ".#....##.",
+   ".##...##.",
+   ".##...##.",
+   "...#.....",
+   "...#.....",
+   ".##...##.",
+   ".##.#.##.",
+   "....#...."
+  ]
+ },
+ {
+  "name": "U形走廊",
+  "chapter": "第四章 · 迷宫",
+  "hint": "长墙几乎顶到上边，中间和底部各有一个缺口。先走完墙的一侧，再挑一个缺口穿过去。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 64,
+  "two": 66,
+  "limit": 69,
+  "sols": 480,
+  "capped": false,
+  "more": false,
+  "sol": "RRRDDLULLDRDLDDDDDRUUUURRDLDRDLDRRRRRRUUUUUUULDDLUUULDDDLDRDDDRU",
+  "grid": [
+   "S...#..##",
+   "....#....",
+   "....#....",
+   "..##.....",
+   "......##.",
+   "....#.##.",
+   "....#..#.",
+   "....#..#.",
+   "........."
+  ]
+ },
+ {
+  "name": "顶楼套房",
+  "chapter": "第四章 · 迷宫",
+  "hint": "最后的大考：左右套房各有一个缺口，外圈还有一条窄走廊。先扫完哪一侧都能通，但路线差别很大。",
+  "mech": "",
+  "exclude": null,
+  "boxes": 0,
+  "par": 56,
+  "two": 58,
+  "limit": 61,
+  "sols": 96,
+  "capped": false,
+  "more": false,
+  "sol": "RDRURDDDLLDRRRRUURULURRDDDDDDDLLURULLLLLLDDDRUURRDDRRRRR",
+  "grid": [
+   "S...#...#",
+   "#...#...#",
+   "###.#...#",
+   "#...#.#.#",
+   "#.....#.#",
+   "........#",
+   "....#...#",
+   "..#.#...#",
+   "..#......"
+  ]
+ },
+ {
+  "name": "家具入门",
+  "chapter": "第五章 · 家具",
+  "hint": "柜子把左边那条路堵死了，<b>必须推开才能进去</b>。<br>📦 带灰的柜子挪开后，原地会留一层灰，回头得补擦一次；🧰 新柜子不留。",
+  "mech": "push",
+  "exclude": null,
+  "boxes": 2,
+  "par": 31,
+  "two": 34,
+  "limit": 37,
+  "sols": 1,
+  "capped": true,
+  "more": true,
+  "sol": "DRURDRURRDDDDDLLLLULURRDRRULURU",
+  "grid": [
+   "S.....",
+   "......",
+   "#B#...",
+   "......",
+   "......",
+   "...b.."
+  ]
+ },
+ {
+  "name": "灰柜挡路",
+  "chapter": "第五章 · 家具",
+  "hint": "灰柜堵住了房间深处，先把它推到不挡路的位置。它移开的地方会留灰，记得回头收掉。",
+  "mech": "push",
+  "exclude": null,
+  "boxes": 1,
+  "par": 56,
+  "two": 58,
+  "limit": 61,
+  "sols": 150,
+  "capped": true,
+  "more": true,
+  "sol": "DDDDDDDRRRRRRRUULDLULDLULDLUUUUUURDRURDDLDRDRRULURULURRD",
+  "grid": [
+   "S.......",
+   "........",
+   "..#....#",
+   "..#B...#",
+   "..#....#",
+   "........",
+   "........",
+   "........"
+  ]
+ },
+ {
+  "name": "家具仓库",
+  "chapter": "第五章 · 家具",
+  "hint": "三只柜子散在仓库里。推之前先想好它们最后停在哪，别把唯一的路堵死。",
+  "mech": "push",
+  "exclude": null,
+  "boxes": 3,
+  "par": 77,
+  "two": 79,
+  "limit": 82,
+  "sols": 150,
+  "capped": true,
+  "more": true,
+  "sol": "DDDDDDDDRUUUUUUUURDDRUURRRRRDDDDDDDDLLLLLLUUUURURUURRRDDDDDDLLLLUURDRRULURULU",
+  "grid": [
+   "S........",
+   ".........",
+   "..B...b..",
+   ".........",
+   "....B....",
+   ".........",
+   ".........",
+   ".........",
+   "........."
+  ]
+ },
+ {
+  "name": "家具长厅",
+  "chapter": "第五章 · 家具",
+  "hint": "长厅里一灰一新两只柜子。先把灰柜推到能收尾的位置，再处理新柜，别把新脏格留到最后。",
+  "mech": "push",
+  "exclude": null,
+  "boxes": 2,
+  "par": 62,
+  "two": 64,
+  "limit": 67,
+  "sols": 150,
+  "capped": true,
+  "more": true,
+  "sol": "DRURRRRRRRDLLLLLLDDLLDRRRURRRRRDLLLDDRRRDDLULDLLUULLLLDDRURDRU",
+  "grid": [
+   "S........",
+   ".........",
+   "##B######",
+   ".........",
+   ".........",
+   "#####b###",
+   ".........",
+   ".........",
+   "........."
+  ]
+ },
+ {
+  "name": "双柜窄道",
+  "chapter": "第五章 · 家具",
+  "hint": "两只柜子各堵一条窄道，先推哪一只决定了后面的路线。灰柜会留下灰尘，新柜不会。",
+  "mech": "push",
+  "exclude": null,
+  "boxes": 2,
+  "par": 47,
+  "two": 49,
+  "limit": 52,
+  "sols": 4,
+  "capped": false,
+  "more": false,
+  "sol": "DRURRRRRRDLLLLLDDLLDRRRURRRRDLLDDRRDLLLULLDLULD",
+  "grid": [
+   "S.......",
+   "........",
+   "##B#####",
+   "........",
+   "........",
+   "#####b##",
+   "........",
+   "........"
+  ]
+ },
+ {
+  "name": "清洁剂初体验",
+  "chapter": "第六章 · 清洁剂",
+  "hint": "有一格被四面墙围死（🔒），你永远走不进去。<br>站到它<b>斜对角</b>（第 2 行第 2 列）踩开 🧴，3×3 会隔着墙渗过去——这是唯一能清掉它的办法。<br>右下角还有一瓶，但它够不到这格：<b>药水不是越多越好，位置对才行</b>。",
+  "mech": "cleaner",
+  "exclude": [
+   [
+    3,
+    3
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    5,
+    5
+   ]
+  ],
+  "boxes": 0,
+  "par": 26,
+  "two": 28,
+  "limit": 31,
+  "sols": 1,
+  "capped": true,
+  "more": true,
+  "sol": "DRURRDRURDDDDDLLLLLUURDRRU",
+  "grid": [
+   "S.....",
+   ".C#...",
+   ".#.#..",
+   "..#..C",
+   "......",
+   "......"
+  ]
+ },
+ {
+  "name": "先踩那瓶",
+  "chapter": "第六章 · 清洁剂",
+  "hint": "正中间那格（第 3 行第 3 列）四面都是墙，走不进去（🔒）。<br>全关只有 <b>1 瓶</b> 🧴，在左上角——踩下去 3×3 会隔着墙渗进死角。<br>药水踩得越早，顺带清掉的脏格越多；踩晚了也能过关，但要多走两步。",
+  "mech": "cleaner",
+  "exclude": [
+   [
+    3,
+    3
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    5,
+    5
+   ]
+  ],
+  "boxes": 0,
+  "par": 28,
+  "two": 30,
+  "limit": 33,
+  "sols": 1,
+  "capped": true,
+  "more": true,
+  "sol": "DRURRDRURDDLDDRDLLLLLUURDRRU",
+  "grid": [
+   "S.....",
+   ".C#...",
+   ".#.#..",
+   "..#..#",
+   "......",
+   "......"
+  ]
+ },
+ {
+  "name": "两瓶药水",
+  "chapter": "第六章 · 清洁剂",
+  "hint": "两处死角，两瓶 🧴，<b>一一对应</b>。<br>每瓶的 3×3 只能碰到自己那一格死角，所以两瓶都得踩、且都不能漏。<br>至于谁先谁后——不影响能不能过，只影响你走多少冤枉路。",
+  "mech": "cleaner",
+  "exclude": [
+   [
+    3,
+    3
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    5,
+    5
+   ]
+  ],
+  "boxes": 0,
+  "par": 25,
+  "two": 27,
+  "limit": 30,
+  "sols": 1,
+  "capped": true,
+  "more": true,
+  "sol": "DRLDDDDRUUDRRURUULURRDDDD",
+  "grid": [
+   "S.....",
+   ".C#...",
+   ".#.#..",
+   "..#...",
+   "...C#.",
+   "...#.#"
+  ]
+ },
+ {
+  "name": "多余的那瓶",
+  "chapter": "第六章 · 清洁剂",
+  "hint": "三瓶 🧴，<b>只有一瓶</b>够得到那处死角（第 3 行第 3 列）。<br>另外两瓶是干扰项：踩了不掉步数，但为了它们<b>特意绕路</b>就是纯亏。<br>先看清死角在哪，再决定走哪条线。",
+  "mech": "cleaner",
+  "exclude": [
+   [
+    3,
+    3
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    5,
+    5
+   ]
+  ],
+  "boxes": 0,
+  "par": 27,
+  "two": 29,
+  "limit": 32,
+  "sols": 1,
+  "capped": true,
+  "more": true,
+  "sol": "DRURRDRURDDLDDLLLULDDDRRRRR",
+  "grid": [
+   "S.....",
+   ".C#...",
+   ".#.#..",
+   "..#...",
+   "..C.C#",
+   "....#.",
+   "......"
+  ]
+ },
+ {
+  "name": "药水与顽渍",
+  "chapter": "第六章 · 清洁剂",
+  "hint": "🧴 有两个用处：隔墙清死角，和一次性带走一整片 🧟 顽固污渍（平时这种污渍得踩两遍）。<br>这一关两件事都要做，顺序决定步数。",
+  "mech": "cleaner",
+  "exclude": [
+   [
+    3,
+    3
+   ],
+   [
+    3,
+    4
+   ],
+   [
+    3,
+    5
+   ],
+   [
+    5,
+    3
+   ],
+   [
+    5,
+    4
+   ],
+   [
+    5,
+    5
+   ]
+  ],
+  "boxes": 0,
+  "par": 36,
+  "two": 38,
+  "limit": 41,
+  "sols": 1,
+  "capped": true,
+  "more": true,
+  "sol": "DDDDDDRRRRULLUDLUUDRRURUDRUUULDLULLD",
+  "grid": [
+   "S.....",
+   ".C#...",
+   ".#.#..",
+   "..#...",
+   "..~~..",
+   "..~~C.",
+   "......"
+  ]
+ },
+ {
+  "name": "单向入门",
+  "chapter": "第七章 · 单向门",
+  "hint": "门上箭头指向哪，就只能顺着箭头方向穿过它。逆着走会被弹回。先绕外围试试手感。",
+  "mech": "oneway",
+  "exclude": null,
+  "boxes": 0,
+  "par": 24,
+  "two": 26,
+  "limit": 29,
+  "sols": 45,
+  "capped": false,
+  "more": false,
+  "sol": "RRDRURDDDDLUULLULDDDRRUL",
+  "grid": [
+   "S....",
+   "..v..",
+   ".....",
+   "..^..",
+   "....."
+  ]
+ },
+ {
+  "name": "顺流而行",
+  "chapter": "第七章 · 单向门",
+  "hint": "整排门都朝同一个方向，像传送带。想回头时得绕别的路。",
+  "mech": "oneway",
+  "exclude": null,
+  "boxes": 0,
+  "par": 20,
+  "two": 22,
+  "limit": 25,
+  "sols": 1,
+  "capped": false,
+  "more": false,
+  "sol": "RRRRRRDDLLLLLLURRRRR",
+  "grid": [
+   "S......",
+   ".>>>>>.",
+   "......."
+  ]
+ },
+ {
+  "name": "回廊门阵",
+  "chapter": "第七章 · 单向门",
+  "hint": "几扇门围成一圈，只能顺着穿。想抄近道就得多绕几步。",
+  "mech": "oneway",
+  "exclude": null,
+  "boxes": 0,
+  "par": 39,
+  "two": 41,
+  "limit": 44,
+  "sols": 200,
+  "capped": true,
+  "more": true,
+  "sol": "DDDDDDDRURDRRUUUUUUULLLDDDDDRUUUURDDDDD",
+  "grid": [
+   "S....",
+   ".....",
+   ".v...",
+   ".....",
+   "..^..",
+   ".....",
+   "..>..",
+   "....."
+  ]
+ },
+ {
+  "name": "门与脆砖",
+  "chapter": "第七章 · 单向门",
+  "hint": "这关混入了脆砖（蓝格）：<b>踩上去的那一格当场就干净了</b>，但离开后砖会碎，再也进不去。<br>所以脆砖只能安排在路线末尾——它不是一个障碍，是一次性的地板。",
+  "mech": "oneway",
+  "exclude": null,
+  "boxes": 0,
+  "par": 29,
+  "two": 31,
+  "limit": 34,
+  "sols": 200,
+  "capped": true,
+  "more": true,
+  "sol": "DDDRURDDRUUULLURRRDDDDDLLLULD",
+  "grid": [
+   "S..!.",
+   ".....",
+   ".!...",
+   "..v..",
+   ".....",
+   "..!.."
+  ]
+ },
+ {
+  "name": "门厅终考",
+  "chapter": "第七章 · 单向门",
+  "hint": "多扇门加脆砖。先规划门的通过顺序，再决定脆砖何时踩，别把自己锁在死角。",
+  "mech": "oneway",
+  "exclude": null,
+  "boxes": 0,
+  "par": 44,
+  "two": 46,
+  "limit": 49,
+  "sols": 200,
+  "capped": true,
+  "more": true,
+  "sol": "DRURRRDDDDDDDDLLULDLUURRULLURULURRURDDLDRDDD",
+  "grid": [
+   "S....",
+   ".....",
+   "..>..",
+   ".....",
+   "..v..",
+   ".....",
+   "..>..",
+   ".....",
+   "..!.."
+  ]
+ },
+ {
+  "name": "顽渍两遍",
+  "chapter": "第八章 · 顽固污渍",
+  "hint": "没有 🧴 了，只能自己来：深色污渍（🧟）踩第一遍留淡痕，踩第二遍才干净。<br>上一章的清洁剂能一次冲掉它，这关要把「回头补第二遍」编进路线里——绕开反而更亏。",
+  "mech": "stain",
+  "exclude": null,
+  "boxes": 0,
+  "par": 32,
+  "two": 34,
+  "limit": 37,
+  "sols": 18,
+  "capped": false,
+  "more": false,
+  "sol": "RDRURDRURDDLRDDLULULDLULUDDDRRRL",
+  "grid": [
+   "S.....",
+   "......",
+   "~....~",
+   "......",
+   "..~..."
+  ]
+ },
+ {
+  "name": "斑驳房间",
+  "chapter": "第八章 · 顽固污渍",
+  "hint": "房间被一道短墙切开，墙的两侧各有一片污渍。<br>先扫完一侧、再从墙的缺口绕到另一侧，比两边来回跑要省得多。",
+  "mech": "stain",
+  "exclude": null,
+  "boxes": 0,
+  "par": 38,
+  "two": 40,
+  "limit": 43,
+  "sols": 27,
+  "capped": false,
+  "more": false,
+  "sol": "RRRDRURDDLDRDDLULUDDLULLDRUURUULDULDDU",
+  "grid": [
+   "S.....",
+   ".~....",
+   "~..#..",
+   "......",
+   ".~.~..",
+   "......"
+  ]
+ },
+ {
+  "name": "脏污走廊",
+  "chapter": "第八章 · 顽固污渍",
+  "hint": "走廊窄，污渍密。第二遍的顺序可以和第一遍完全不同——想想哪里折返最省。",
+  "mech": "stain",
+  "exclude": null,
+  "boxes": 0,
+  "par": 33,
+  "two": 35,
+  "limit": 38,
+  "sols": 20,
+  "capped": false,
+  "more": false,
+  "sol": "RDLDDDRRRRRLULLURLLURURDRDRDUUULR",
+  "grid": [
+   "S....~",
+   ".~....",
+   "..~..~",
+   ".#....",
+   "....~."
+  ]
+ },
+ {
+  "name": "顽渍深处",
+  "chapter": "第八章 · 顽固污渍",
+  "hint": "污渍点夹在障碍之间。最优路线会把两遍扫织成一张网，试试 Z 字走法。",
+  "mech": "stain",
+  "exclude": null,
+  "boxes": 0,
+  "par": 38,
+  "two": 40,
+  "limit": 43,
+  "sols": 18,
+  "capped": false,
+  "more": false,
+  "sol": "RDDLDDDRRLUURDRDRRUUDLUULLRURRDUULLLDU",
+  "grid": [
+   "S.~...",
+   "#....~",
+   "...~..",
+   "...#..",
+   ".....~",
+   ".~...."
+  ]
+ },
+ {
+  "name": "污渍终考",
+  "chapter": "第八章 · 顽固污渍",
+  "hint": "五个污渍点贴着左墙和上墙铺开，右下角被两道墙切出一块空地。<br>把「第一遍路径」设计成环，第二遍沿环回扫最省——别为了擦一个点单独跑一趟。",
+  "mech": "stain",
+  "exclude": null,
+  "boxes": 0,
+  "par": 37,
+  "two": 39,
+  "limit": 42,
+  "sols": 14,
+  "capped": false,
+  "more": false,
+  "sol": "DRLDDDDURUURDRUUULLRDRRURDDLDRDDLUDLL",
+  "grid": [
+   "S.~...",
+   "~..~..",
+   "......",
+   "......",
+   "~.##..",
+   ".#..~."
+  ]
+ },
+ {
+  "name": "泥地初行",
+  "chapter": "第九章 · 泥脚印",
+  "hint": "泥坑（🥾）自己拖不干净，但踩进去会把泥溅到四周。这关只有一个泥坑，先收干净其他地，最后踩它、再回头擦掉溅出来的泥点。",
+  "mech": "mud",
+  "exclude": null,
+  "boxes": 0,
+  "par": 12,
+  "two": 14,
+  "limit": 17,
+  "sols": 30,
+  "capped": true,
+  "more": true,
+  "sol": "DDRUURRDLDDU",
+  "grid": [
+   "S...",
+   "....",
+   "...#",
+   "##M#"
+  ]
+ },
+ {
+  "name": "两个泥坑",
+  "chapter": "第九章 · 泥脚印",
+  "hint": "两个泥坑各溅一次泥。注意泥点只落在上下左右四格——被墙挡住的方向不会溅，可以借墙少擦一格。",
+  "mech": "mud",
+  "exclude": null,
+  "boxes": 0,
+  "par": 19,
+  "two": 21,
+  "limit": 24,
+  "sols": 18,
+  "capped": false,
+  "more": false,
+  "sol": "DURDDDURUURRDLDDUDL",
+  "grid": [
+   "S....",
+   ".....",
+   "#...#",
+   "#M.M#"
+  ]
+ },
+ {
+  "name": "泥径回环",
+  "chapter": "第九章 · 泥脚印",
+  "hint": "泥坑藏在左下死角区，四周都是墙。踩它的次序决定要回头走几趟：先想好从哪头进去、从哪头退出来。",
+  "mech": "mud",
+  "exclude": null,
+  "boxes": 0,
+  "par": 19,
+  "two": 21,
+  "limit": 24,
+  "sols": 16,
+  "capped": false,
+  "more": false,
+  "sol": "DRURRRDLDDDLULRUUDL",
+  "grid": [
+   "S....",
+   ".....",
+   "#...#",
+   "#M..#",
+   "##..#"
+  ]
+ },
+ {
+  "name": "泥坑在角上",
+  "chapter": "第九章 · 泥脚印",
+  "hint": "泥坑藏在右下角的长走廊尽头。走廊只进不出，踩完必须原路退出来擦泥点，先把走廊外的地收干净再来。",
+  "mech": "mud",
+  "exclude": null,
+  "boxes": 0,
+  "par": 19,
+  "two": 21,
+  "limit": 24,
+  "sols": 21,
+  "capped": false,
+  "more": false,
+  "sol": "DDDRUUURDDDRDUUUURD",
+  "grid": [
+   "S....",
+   ".....",
+   "....#",
+   "....#",
+   "###M#"
+  ]
+ },
+ {
+  "name": "泥印终考",
+  "chapter": "第九章 · 泥脚印",
+  "hint": "两个泥坑，一个在开阔处、一个在走廊尽头。开阔处那个要早踩，走廊尽头那个留到最后——它溅出来的泥只能在走廊里擦。",
+  "mech": "mud",
+  "exclude": null,
+  "boxes": 0,
+  "par": 21,
+  "two": 23,
+  "limit": 24,
+  "sols": 30,
+  "capped": true,
+  "more": true,
+  "sol": "DDDRURDRDUURUULDLULDD",
+  "grid": [
+   "S....",
+   ".....",
+   "..M..",
+   "....#",
+   "###M#"
+  ]
+ },
+ {
+  "name": "甩干直线",
+  "chapter": "第十章 · 冲刺",
+  "hint": "<b>最后一个新机制：冲刺 = 一步擦一整条直线。</b>按「🏃 冲刺」（或 X）后点方向，扫把会滑到撞墙，沿途全部擦干净，<b>整段只算 1 步</b>。<br>走一格是 1 步，滑十格也是 1 步——所以这章的标准答案永远是「能冲就别走」。目标是让每条直线都不浪费。",
+  "mech": "sprint",
+  "exclude": null,
+  "boxes": 0,
+  "par": 15,
+  "two": 18,
+  "limit": 21,
+  "sols": 500,
+  "capped": true,
+  "more": true,
+  "sol": "druLdLuLdLuLdLu",
+  "grid": [
+   "S.......",
+   "........",
+   "........",
+   "........",
+   "........",
+   "........",
+   "........",
+   "........"
+  ]
+ },
+ {
+  "name": "绕柱甩干",
+  "chapter": "第十章 · 冲刺",
+  "hint": "中央的方块把地面变成一圈环形走廊。一次冲刺能吃下一整条边，但停不下来——从哪条边进、往哪边滑，决定了要绕几圈。",
+  "mech": "sprint",
+  "exclude": null,
+  "boxes": 0,
+  "par": 12,
+  "two": 15,
+  "limit": 18,
+  "sols": 500,
+  "capped": true,
+  "more": true,
+  "sol": "druLdUlRurDl",
+  "grid": [
+   "S.......",
+   "........",
+   "..####..",
+   "..####..",
+   "..####..",
+   "..####..",
+   "........",
+   "........"
+  ]
+ },
+ {
+  "name": "百叶冲刺",
+  "chapter": "第十章 · 冲刺",
+  "hint": "两道横墙只留两格宽的口。冲刺会直接撞到墙上，先把口对准，再决定往哪个方向一路扫过去。",
+  "mech": "sprint",
+  "exclude": null,
+  "boxes": 0,
+  "par": 22,
+  "two": 25,
+  "limit": 28,
+  "sols": 12,
+  "capped": false,
+  "more": false,
+  "sol": "rdlRRRdrlurLLLuDDDlrdl",
+  "grid": [
+   "S.......",
+   "........",
+   "###..###",
+   "........",
+   "........",
+   "###..###",
+   "........",
+   "........"
+  ]
+ },
+ {
+  "name": "长墙冲刺",
+  "chapter": "第十章 · 冲刺",
+  "hint": "三条长竖道在底部相通。竖着冲刺能一口气扫完一整列，但落点几乎不可选——先想好顺序。",
+  "mech": "sprint",
+  "exclude": null,
+  "boxes": 0,
+  "par": 15,
+  "two": 18,
+  "limit": 21,
+  "sols": 500,
+  "capped": true,
+  "more": true,
+  "sol": "dRurdLudrLuldRu",
+  "grid": [
+   "S...#...#",
+   "....#...#",
+   "....#...#",
+   "....#...#",
+   "....#...#",
+   "....#...#",
+   "....#...#",
+   "....#...#",
+   "........."
+  ]
+ },
+ {
+  "name": "冲刺考核",
+  "chapter": "第十章 · 冲刺",
+  "hint": "全场都是长直道，能冲刺就冲刺。弯道是最贵的，每拐一次都可能多花一步。",
+  "mech": "sprint",
+  "exclude": null,
+  "boxes": 0,
+  "par": 27,
+  "two": 30,
+  "limit": 33,
+  "sols": 500,
+  "capped": true,
+  "more": true,
+  "sol": "rDldrUlUrUUlUrUldLLuLdLulRd",
+  "grid": [
+   "S........",
+   ".........",
+   "..#...#..",
+   ".........",
+   ".........",
+   "..#...#..",
+   ".........",
+   ".........",
+   "........."
+  ]
+ },
+ {
+  "name": "混合·冲门",
+  "chapter": "第十一章 · 混合大师",
+  "mech": "sprint",
+  "exclude": null,
+  "boxes": 0,
+  "par": 16,
+  "two": 19,
+  "limit": 22,
+  "sols": 200,
+  "capped": true,
+  "more": true,
+  "sol": "rdLuLdluDRdlDrlu",
+  "grid": [
+   "S.....",
+   ".>....",
+   "......",
+   ".v..^.",
+   "......",
+   ".>....",
+   "......"
+  ],
+  "hint": "冲刺 + 单向门：顺着门的箭头冲刺会一路滑过去，逆着门冲刺会在门前停住——这是唯一能「定点停」的办法。"
+ },
+ {
+  "name": "混合·泥径冲刷",
+  "chapter": "第十一章 · 混合大师",
+  "hint": "泥坑 + 单向门。门把路线方向锁死，泥坑又把已擦干净的地溅脏。先顺着门的方向把路线走通，再倒推哪一段必须重走。",
+  "mech": "mud",
+  "exclude": null,
+  "boxes": 0,
+  "par": 22,
+  "two": 24,
+  "limit": 27,
+  "sols": 200,
+  "capped": true,
+  "more": true,
+  "sol": "DRURDDLLDRDURDRUUUURDD",
+  "grid": [
+   "S....",
+   ".>...",
+   ".....",
+   "...^#",
+   "#M..#"
+  ]
+ },
+ {
+  "name": "混合·药洗泥印",
+  "chapter": "第十一章 · 混合大师",
+  "hint": "<b>泥坑 + 死角 + 药水，一次全上</b>。<br>踩进 🟤 泥坑会溅脏四周已经拖干净的格子，但你不用回头补——<b>一站到 🧴 上，3×3 会连泥带灰一起冲掉</b>，连墙里那格也一起清。",
+  "mech": "cleaner",
+  "exclude": null,
+  "boxes": 0,
+  "par": 25,
+  "two": 27,
+  "limit": 30,
+  "sols": 1,
+  "capped": true,
+  "more": true,
+  "sol": "DRURRDRURDDDDULLDLLUDLUUU",
+  "grid": [
+   "S.....",
+   ".M#...",
+   ".#.#..",
+   "..#C..",
+   "......"
+  ]
+ },
+ {
+  "name": "三样同台",
+  "chapter": "第十一章 · 混合大师",
+  "hint": "三种规则第一次同台：<b>带灰的柜子</b>堵住中间唯一通道，<b>脆砖</b>踩过就碎，<b>单向门</b>只能顺箭头进。<br>先把柜子推开足够远腾出通道，再安排脆砖的次序——脆砖一旦踩碎就再也回不去，只能当路线的终点。",
+  "mech": "push",
+  "exclude": null,
+  "boxes": 1,
+  "par": 44,
+  "two": 46,
+  "limit": 48,
+  "sols": 6,
+  "capped": false,
+  "more": false,
+  "sol": "DDRUURDDDDDLULDDRRRURRDRUULLLLUURRULURRDDRUU",
+  "grid": [
+   "S......",
+   ".......",
+   ".!..>!.",
+   "##B####",
+   ".!...!.",
+   ".......",
+   "......."
+  ]
+ },
+ {
+  "name": "三机制终考",
+  "chapter": "第十一章 · 混合大师",
+  "hint": "混合章收尾：单向门 + 脆砖 + 泥坑，三件事互相牵制。<br>泥坑要<b>早踩</b>，因为溅出来的泥还得回头擦；脆砖要<b>晚踩</b>，因为踩碎就回不去了。<br>先顺着门的方向把整条路走一遍，再决定这两件事插在哪。",
+  "mech": "oneway",
+  "exclude": null,
+  "boxes": 0,
+  "par": 51,
+  "two": 53,
+  "limit": 55,
+  "sols": 200,
+  "capped": true,
+  "more": true,
+  "sol": "DDDDDDRUUUUUURDDDRUURURDDLDRDDDLUULDLUDLDRRUUUUULUR",
+  "grid": [
+   "S..>..",
+   "......",
+   "..!...",
+   "..v...",
+   "..!...",
+   "..M...",
+   "..>..."
+  ]
+ },
+ {
+  "name": "全能终考",
+  "chapter": "第十一章 · 混合大师",
+  "hint": "最后一关，9×9 里六样东西全在：<b>单向门</b>只能顺箭头进、<b>脆砖</b>踩过就碎、<b>带灰的柜子</b>推开后原格会重新变脏、<b>药水</b>踩上去一次清掉一整段走廊、<b>顽固污渍</b>要踩两遍、<b>泥坑</b>会把四邻溅脏。<br>五条横向走廊靠三条竖道串起来：第 1 行到第 2 行只有中间一条，下面四行靠左右两条。<b>右侧竖道上那块脆砖踩碎就再也过不去</b>——先想清楚哪一层要留到最后收尾，再决定什么时候碰它。",
+  "mech": "oneway",
+  "exclude": null,
+  "boxes": 1,
+  "par": 61,
+  "two": 63,
+  "limit": 66,
+  "sols": 1,
+  "capped": true,
+  "more": true,
+  "sol": "RRRRRRRRLDDLLRRRDDLLLLLLLLDDDDRRRRRRRRUDUUUDLLLLLRLLLLUUUURRR",
+  "grid": [
+   "S.....>..",
+   "#######.#",
+   "....B....",
+   ".#######.",
+   "...C....!",
+   ".#######.",
+   "...M.....",
+   ".#######.",
+   "........~"
+  ]
+ }
+];
+/*LEVELS_END*/
+;
+const FURN=["📦","🪑","🛋️","🧺","🗄️"];
+const DELTA={U:[-1,0],D:[1,0],L:[0,-1],R:[0,1]};
+// 每个机制：icon + 一句话规则 + 三条分步引导（"看到什么 / 做什么 / 什么时候用"）
+const MECH_INFO={
+push:{icon:"🛋️",name:"可推家具",rule:"朝着家具走过去就会把它推开。<b>带灰</b>的家具挪开后原地留一层灰，要再拖一次；<b>新</b>家具不留。家具压住的格子不用拖。",
+steps:["看到家具（🛋️/📦）：它挡路了","点它后面那格，扫把会把家具顶过去","带「灰」的家具挪开后要回头补擦"]},
+sprint:{icon:"🏃",name:"冲刺",rule:"开冲刺后点一步，扫把会顺着那个方向一路滑到撞墙，<b>擦一整条走廊只算 1 步</b>。爽，但中途停不下来。",
+steps:["按「🏃 冲刺」（或 X）进入冲刺","点方向，一路滑到撞墙前","整段只算 1 步，但要先想好停在哪"]},
+cleaner:{icon:"🧴",name:"清洁剂",rule:"踩到补给点，周围 3×3 一次全干净，每瓶只能用一次。<b>药水会渗过墙</b>——这是清掉被四面墙围死的死角的唯一办法。",
+steps:["找那些四面都是墙、走不进去的死角","看哪瓶 🧴 正好斜对着它","把 🧴 留到最后踩，隔墙把死角清掉"]},
+oneway:{icon:"🚪",name:"单向门",rule:"门上写着方向，只能顺着它穿过；逆着走会被挡住。",
+steps:["看到 →←↑↓ 和 🚪 的门格","顺着箭头才能过去","逆着走会被挡住，绕路才能回来"]},
+fragile:{icon:"🧊",name:"脆砖",rule:"踩上去时能擦掉灰，但<b>离开的那一刻砖就碎</b>。碎了以后这格<b>再也算不干净</b>——所以脆砖必须放在路线的<b>最后一站</b>。",
+steps:["🧊 是脆砖：踩上去还能擦","一离开就碎，碎了那格永久算脏","把脆砖排成路线的终点，别急着走"]},
+stain:{icon:"🧟",name:"顽固污渍",rule:"深色污渍要踩两次：第一遍只留下淡痕，第二遍才彻底干净。",
+steps:["🧟 是顽固污渍，踩一遍不够","第一遍后变成淡淡的残影","同一格再踩一遍才彻底干净"]},
+mud:{icon:"🥾",name:"泥脚印",rule:"从泥地出发后，扫把会把脚印踩到经过的干净格上。被踩脏的格子要再擦一遍。",
+steps:["🥾 是泥地，踩上去会沾泥","带着泥走过的地方会留下 👣","👣 的格子重新算脏，必须再擦一次"]}
+};
+const $=s=>document.querySelector(s);
+const boardEl=$("#board"),wrapEl=$("#boardwrap"),stepsV=$("#stepsV"),stepsT=$("#stepsT"),cleanV=$("#cleanV"),goalV=$("#goalV"),barFill=$("#barFill"),hintEl=$("#hint"),lvnameEl=$("#lvname"),overlayEl=$("#overlay"),panelEl=$("#panel"),hintBtn=$("#btnHint"),mechEl=$("#mech"),dashBtn=$("#btnDash");
+const playerEl=document.createElement("div");
+playerEl.id="player";
+playerEl.innerHTML='<div id="rot"><div id="skin">🧹</div></div>';
+const rotEl=playerEl.querySelector("#rot"),skinEl=playerEl.querySelector("#skin");
+let sealedCache=null,lv=0,rows=0,cols=0,walls=[],dirty=[],boxes=[],cleaners=[],player={r:0,c:0},startCell={r:0,c:0},steps=0,history=[],dirtyLeft=0,total=0,locked=false,streak=0,panelMode="",hintOn=false,hintSvg=null,dashMode=false,levelMech="",mechs=[],doors=[],frag=[],stainL=[],mudG=[],mudSteps=0,mudUsed=[];
+// 踩到泥地后，脚上带泥还能"脏"几格：走出这几格时身后留脚印
+
+// 机制是否启用：按地图上实际存在的元素判定，而不是按关卡标称的单一 mech
+// （否则一关里同时有门和脆砖时，第二种机制会整个失效）
+function hasMech(m){
+if(m==="oneway")return doors.length>0;
+if(m==="fragile")return frag.length>0;
+if(m==="cleaner")return cleaners.length>0;
+if(m==="push")return boxes.length>0;
+if(m==="stain"){for(let r=0;r<stainL.length;r++)for(let c=0;c<stainL[r].length;c++)if(stainL[r][c]>0)return true;return false}
+if(m==="mud"){for(let r=0;r<mudG.length;r++)for(let c=0;c<mudG[r].length;c++)if(mudG[r][c]===1)return true;return false}
+if(m==="sprint")return mechs.indexOf("sprint")>=0;
+return false;
+}
+// ---------- v3.4 铅笔层 ----------
+let draftSvg=null;      // 草稿模式虚线
+let pencilMode=false;   // 草稿模式开关
+let draftRoute=null;    // 草稿路线 [[r,c],...]
+// v4.0：删掉"钉子户"自动标注。玩家反馈格子上的小旗子既挡视线又替代了玩家自己判断地形，
+// 教学功能改由提示文案承担（第 57 关已写进 hint），棋盘上不再有任何自动标记。
+// 走不进去的"死角"：从起点 BFS 不可达的地板格。
+// 清洁剂关没有它们就等于白给，所以必须让玩家一眼看见它们在哪。
+function sealedOf(){
+if(sealedCache)return sealedCache;
+const set=new Set();
+if(!hasMech("cleaner")){sealedCache=set;return set}
+const seen=new Set(),q=[startCell?startCell.r:player.r];
+q.length=0;
+let sr=startCell?startCell.r:0,sc=startCell?startCell.c:0;
+seen.add(sr+","+sc);
+const stack=[[sr,sc]];
+while(stack.length){
+const [r,c]=stack.pop();
+for(let i=0;i<4;i++){const nr=r+D4[i][0],nc=c+D4[i][1];
+if(nr<0||nr>=rows||nc<0||nc>=cols||walls[nr][nc])continue;
+const k=nr+","+nc;if(seen.has(k))continue;
+seen.add(k);stack.push([nr,nc]);}
+}
+for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+if(walls[r][c])continue;
+if(!seen.has(r+","+c))set.add(r+","+c);
+}
+sealedCache=set;
+return set;
+}
+function nailsOf(){ return new Set(); }   // v4.0 已废弃：保留空实现，避免旧调用点报错
+function clearDraft(){ // 清掉草稿虚线
+if(draftSvg){draftSvg.remove();draftSvg=null}
+draftRoute=null;
+}
+function drawDraft(){ // 画草稿路线：淡蓝虚线 + 起终标（失败只清svg不清路线）
+if(draftSvg){draftSvg.remove();draftSvg=null}
+if(!pencilMode||!draftRoute||draftRoute.length<2)return;
+const gap=GAP;
+const cw=boardEl.clientWidth,ch=boardEl.clientHeight;
+if(!cw||!ch)return;
+const cell=(cw-(cols-1)*gap)/cols;
+if(cell<=0)return;
+const ns="http://www.w3.org/2000/svg";
+const svg=document.createElementNS(ns,"svg");
+svg.id="draftSvg";svg.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none";
+svg.setAttribute("viewBox","0 0 "+cw+" "+ch);
+const px=c=>c*(cell+gap)+cell/2,py=r=>r*(cell+gap)+cell/2;
+const pl=document.createElementNS(ns,"polyline");
+pl.setAttribute("points",draftRoute.map(p=>px(p[1])+","+py(p[0])).join(" "));
+pl.setAttribute("fill","none");
+pl.setAttribute("stroke","rgba(130,190,255,.85)");
+pl.setAttribute("stroke-width",Math.max(2,Math.min(4,cell*.09)));
+pl.setAttribute("stroke-dasharray","7 6");
+pl.setAttribute("stroke-linecap","round");
+svg.appendChild(pl);
+const circ=(x,y,txt,fill,rMul)=>{
+const ci=document.createElementNS(ns,"circle");
+ci.setAttribute("cx",x);ci.setAttribute("cy",y);ci.setAttribute("r",Math.max(7,cell*(rMul||.2)));
+ci.setAttribute("fill",fill);svg.appendChild(ci);
+const tx=document.createElementNS(ns,"text");
+tx.setAttribute("x",x);tx.setAttribute("y",y+Math.max(3,cell*.07));
+tx.setAttribute("text-anchor","middle");tx.setAttribute("font-size",Math.max(8,cell*.22));
+tx.setAttribute("font-weight","800");tx.setAttribute("fill","#0c2a4a");
+tx.textContent=txt;svg.appendChild(tx);
+};
+const endP=draftRoute[draftRoute.length-1];
+const go=canGo();  // 这条草稿走到底有没有问题
+// 起点不画圈：角色本来就站在那，画了反被挡
+// 终点 = 执行按钮：画成 ▶，点它（或按 P / 再按一次草稿按钮）就按这条路走
+circ(px(endP[1]),py(endP[0]),"▶",go?"#7ce0a0":"#e88a6a",.24);
+// 终点外圈脉冲，暗示"这里可以点"
+const ring=document.createElementNS(ns,"circle");
+ring.setAttribute("cx",px(endP[1]));ring.setAttribute("cy",py(endP[0]));
+ring.setAttribute("r",Math.max(9,cell*.3));
+ring.setAttribute("fill","none");
+ring.setAttribute("stroke",go?"rgba(124,224,160,.75)":"rgba(232,138,106,.75)");
+ring.setAttribute("stroke-width",Math.max(1.5,cell*.04));
+ring.setAttribute("class","draftgo");
+svg.appendChild(ring);
+// 步数贴在终点下方，不挡路线也不挡角色
+const tx2=document.createElementNS(ns,"text");
+tx2.setAttribute("x",px(endP[1]));tx2.setAttribute("y",py(endP[0])+Math.max(11,cell*.38));
+tx2.setAttribute("text-anchor","middle");tx2.setAttribute("font-size",Math.max(7.5,cell*.2));
+tx2.setAttribute("font-weight","800");
+tx2.setAttribute("paint-order","stroke");
+tx2.setAttribute("stroke","rgba(20,12,40,.85)");
+tx2.setAttribute("stroke-width","3");
+tx2.setAttribute("fill",go?"#9df0bb":"#ffb59a");
+tx2.textContent=(draftRoute.length-1)+" 步"+(go?"":" ✕");
+svg.appendChild(tx2);
+boardEl.appendChild(svg);
+draftSvg=svg;
+}
+function canGo(){ // 预演草稿：模拟走一遍，看会不会卡住（只是预判，不改真实状态）
+if(!draftRoute||draftRoute.length<2)return true;
+// 复制一份最小可模拟状态
+const S={
+r:player.r,c:player.c,
+dirty:dirty.map(x=>x.slice()),
+boxes:boxes.map(b=>({r:b.r,c:b.c,dusty:b.dusty})),
+frag:frag.map(f=>({...f})),
+stain:stainL.map(x=>x.slice()),
+mud:mudG.map(x=>x.slice()),
+mudSteps,
+dirtyLeft,
+doors:doors.map(d=>({...d})),
+};
+const atBox=(r,c)=>S.boxes.find(b=>b.r===r&&b.c===c);
+const atDoor=(r,c)=>S.doors.find(d=>d.r===r&&d.c===c);
+const atFrag=(r,c)=>S.frag.find(f=>f.r===r&&f.c===c);
+const atCleaner=(r,c)=>cleaners.some(k=>!k.used&&k.r===r&&k.c===c);
+const enter=(r,c,dr,dc)=>{
+if(r<0||r>=rows||c<0||c>=cols||walls[r][c])return false;
+const f=atFrag(r,c);if(f&&f.broken)return false;
+const d=atDoor(r,c);
+if(d){const dd=DOOR_DELTA[d.dir];if(dd[0]!==dr||dd[1]!==dc)return false}
+return true;
+};
+for(let i=1;i<draftRoute.length;i++){
+const nr=draftRoute[i][0],nc=draftRoute[i][1];
+const dr=nr-S.r,dc=nc-S.c;
+if(Math.abs(dr)+Math.abs(dc)!==1)return false;              // 草稿里有跳步
+if(!enter(nr,nc,dr,dc))return false;
+const bx=atBox(nr,nc);
+if(bx){
+const br=nr+dr,bc=nc+dc;
+if(!enter(br,bc,dr,dc))return false;
+if(atBox(br,bc)||atCleaner(br,bc))return false;
+bx.r=br;bx.c=bc;
+}
+// 离开当前格：脆弱地板会塌
+const f=atFrag(S.r,S.c);
+if(f&&!f.broken)f.broken=true;
+// 清洁剂：踩到就清一片（简化：直接标记已用，不模拟清格）
+const _ck=cleaners.find(k=>!k.used&&k.r===nr&&k.c===nc);if(_ck)_ck.used=true;
+S.r=nr;S.c=nc;
+}
+return true;
+}
+function syncPencilBtn(){
+const b=$("#btnPencil");
+b.classList.toggle("on",pencilMode);
+// 草稿已经画了路 → 按钮直接变成"走这条路"，不用记快捷键
+const ready=pencilMode&&draftRoute&&draftRoute.length>=3;
+b.classList.toggle("ready",!!ready);
+b.innerHTML=(ready?"▶ 走这条路":pencilMode?"✏️ 草稿中":"✏️ 草稿")+'<span class="kk">P</span>';
+}
+function togglePencil(){
+pencilMode=!pencilMode;
+syncPencilBtn();
+clearDraft();
+updateHud();
+if(!pencilMode)return;
+// 进入草稿模式：以玩家当前位置为起点
+draftRoute=[[player.r,player.c]];
+drawDraft();
+beep(700,.05,"sine",.06,0,50);
+}
+function draftAppend(r,c){ // 草稿模式下点格：BFS 路径加入草稿
+if(draftWalking)return;
+if(draftRoute&&draftRoute.length){
+const last=draftRoute[draftRoute.length-1];
+// 再点一次终点 = 开始按草稿这条路走（至少要两步，避免误触直接收工）
+if(last[0]===r&&last[1]===c){if(draftRoute.length>=3)draftCommit();else noSfx();return}
+}
+const saved={pr:player.r,pc:player.c};
+// BFS 从草稿末端出发（不动玩家）
+const from=draftRoute[draftRoute.length-1];
+const savedPr=player.r,savedPc=player.c;
+player.r=from[0];player.c=from[1];
+let path=bfsPath(false,(rr,cc)=>rr===r&&cc===c);
+if(!path)path=bfsPath(true,(rr,cc)=>rr===r&&cc===c);
+player.r=savedPr;player.c=savedPc;
+if(!path){flashTap(r,c);noSfx();return}
+let cr=from[0],cc=from[1];
+for(const d of path){cr+=d[0];cc+=d[1];draftRoute.push([cr,cc])}
+drawDraft();
+syncPencilBtn();
+updateHud();
+tapSfx();
+}
+function draftUndo(){ // 草稿退一格（画错了不用整段重画）
+if(!draftRoute||draftRoute.length<=1){noSfx();return}
+draftRoute.pop();
+drawDraft();
+syncPencilBtn();
+renderHintText();
+updateHud();
+beep(420,.04,"sine",.05,0,-40);
+}
+function draftDirs(){ // 把草稿的格子序列转成方向序列（严格按画的走，不抄近路）
+const dirs=[];
+for(let i=1;i<draftRoute.length;i++){
+const dr=draftRoute[i][0]-draftRoute[i-1][0],dc=draftRoute[i][1]-draftRoute[i-1][1];
+if(Math.abs(dr)+Math.abs(dc)===1)dirs.push([dr,dc]);
+}
+return dirs;
+}
+function draftCommit(){ // 执行草稿：按草稿这条路一格一格走，不走最近路径
+if(!draftRoute||draftRoute.length<2){togglePencil();return}
+const end=draftRoute[draftRoute.length-1];
+// 草稿起点与玩家当前位置不同（极少数情况，比如草稿期间被重置）：先接上再说
+let pre=[];
+if(draftRoute[0][0]!==player.r||draftRoute[0][1]!==player.c){
+pre=bfsPath(false,(rr,cc)=>rr===draftRoute[0][0]&&cc===draftRoute[0][1])||[];
+}
+const dirs=draftDirs();
+if(!dirs.length){flashTap(end[0],end[1]);noSfx();return}
+// 冲刺关如果开着冲刺模式，逐格走会被 tryMove 转成整段滑行，步数全乱 —— 执行草稿时先关掉
+if(hasMech("sprint")&&dashMode){dashMode=false;syncDashBtn()}
+flashTap(end[0],end[1]);
+tapSfx();
+draftSaved=draftRoute.map(p=>[p[0],p[1]]);   // 走不通时用来还原草稿
+pencilMode=false;syncPencilBtn();clearDraft();
+walkBase=snapshot();
+walkMoved=false;
+noHist=true;
+draftWalking=true;
+walkQ=pre.concat(dirs);
+stepWalk();
+}
+function draftAbort(){ // 草稿某一步走不通：整段回滚，草稿留着让玩家改
+walkQ=null;
+if(walkTimer){clearTimeout(walkTimer);walkTimer=null}
+if(walkBase)restore(walkBase);
+noHist=false;walkBase=null;walkMoved=false;draftWalking=false;
+pencilMode=true;syncPencilBtn();
+draftRoute=draftSaved||null;
+drawDraft();
+noSfx();
+hintEl.innerHTML='<b class="draftwarn">⚠️ 草稿这段走不通</b>（箱子顶不动 / 单向门方向不对 / 地板塌了）。<b>没扣步数</b>，草稿已还原：按 <b>↩ 退一格</b> 或点别处改路线，再点终点 ▶。';
+clearTimeout(draftWarnTimer);
+draftWarnTimer=setTimeout(()=>{renderHintText()},3000);
+}
+// 点击寻路：noHist 期间 tryMove 不写撤销快照，整段行走最后合并成一步撤销
+let noHist=false,walkQ=null,walkTimer=null,walkBase=null,walkMoved=false,draftWalking=false,draftSaved=null,draftWarnTimer=null;
+let muted=lsGet("clean.mute")==="1";
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function loadBest(i){try{const s=lsGet("clean.v2.best."+i);return s?JSON.parse(s):null}catch(e){return null}}
+function saveBest(i,b){lsSet("clean.v2.best."+i,JSON.stringify(b))}
+let actx=null;
+function ac(){if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;actx=new AC()}if(actx.state==="suspended")actx.resume();return actx}
+function beep(f,d,type,vol,delay,slide){if(muted)return;const a=ac();if(!a)return;const t=a.currentTime+(delay||0);const o=a.createOscillator(),g=a.createGain();o.type=type||"triangle";o.frequency.setValueAtTime(f,t);if(slide)o.frequency.linearRampToValueAtTime(f+slide,t+d);g.gain.setValueAtTime(vol||.1,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.02)}
+function sClean(n){
+const p=Math.min(n,14);
+beep(430+p*36,.09,"triangle",.09,0,190);
+beep(640+p*36,.06,"triangle",.05,.05,120);
+// 连击 5 起加一层高八度亮点，10 起再加低频垫底——连得越久，手感越"厚"
+if(n>=5)beep(860+p*48,.05,"sine",.04,.02,90);
+if(n>=10)beep(150,.06,"sine",.05,0,40);
+}
+function sStep(){beep(150,.05,"sine",.06)}
+function sMud(){beep(120,.07,"sawtooth",.07,0,-30);beep(90,.09,"sine",.06,.05,-20)}
+function sBump(){beep(85,.09,"sawtooth",.12,0,-25)}
+function sUndo(){beep(330,.06,"sine",.06,0,-90)}
+function sFail(){beep(330,.16,"triangle",.12);beep(262,.18,"triangle",.12,.16);beep(196,.3,"triangle",.12,.33)}
+function sWin(st){[523,659,784,1047].slice(0,1+st).forEach((f,i)=>beep(f,.16,"triangle",.12,i*.12));if(st===3)beep(1319,.4,"triangle",.1,.6)}
+function tileAt(r,c){return document.getElementById("t"+r+"_"+c)}
+function boxAt(r,c){for(let i=0;i<boxes.length;i++){const b=boxes[i];if(b.r===r&&b.c===c)return b}return null}
+function cleanerAt(r,c){return cleaners.some(k=>k.r===r&&k.c===c)}
+function cleanerBlocks(r,c){return cleaners.some(k=>!k.used&&k.r===r&&k.c===c)}
+const DOOR_CHAR={">":"→","<":"←","^":"↑","v":"↓"};
+const DOOR_DELTA={">":[0,1],"<":[0,-1],"^":[-1,0],"v":[1,0]};
+function doorAt(r,c){for(let i=0;i<doors.length;i++){const d=doors[i];if(d.r===r&&d.c===c)return d}return null}
+function fragAt(r,c){for(let i=0;i<frag.length;i++){const f=frag[i];if(f.r===r&&f.c===c)return f}return null}
+function paintTile(r,c,fresh){
+const t=tileAt(r,c);if(!t)return;
+if(walls[r][c]){t.className="tile wall";t.dataset.f=FURN[(r*7+c*13)%FURN.length];t.innerHTML="";return}
+t.className="tile floor"+(((r+c)%2)?" alt":"")+(dirty[r][c]?" dirty":" clean");
+// 走不进去的死角：画铁栅栏，否则玩家看不出它和普通脏格的区别
+if(sealedCache&&sealedCache.has(r+","+c))t.classList.add("sealed");
+if(startCell&&startCell.r===r&&startCell.c===c)t.classList.add("start");
+// 钉子户标
+const b=boxAt(r,c);
+const d=doorAt(r,c);
+const f=fragAt(r,c);
+if(b){
+t.classList.add("box");
+if(b.dusty)t.classList.add("dusty");
+t.innerHTML='<span class="obj">'+(b.dusty?"📦":"🧰")+'</span><span class="tag">'+(b.dusty?"灰":"新")+'</span>';
+}else if(d){
+t.classList.add("door");
+t.innerHTML='<span class="obj">🚪</span><span class="darr d'+(d.dir===">"?"r":d.dir==="<"?"l":d.dir==="^"?"u":"d")+'">'+(DOOR_CHAR[d.dir]||"")+'</span>';
+}else if(f){
+if(f.broken){t.classList.add("frag-broken")}
+else{t.classList.add("frag")}
+t.innerHTML='<span class="obj">'+(f.broken?"🧩":"🧊")+'</span>';
+}else if(cleanerAt(r,c)){
+t.classList.add("cleaner");
+const _cc=cleaners.find(k=>k.r===r&&k.c===c);
+if(_cc&&_cc.used)t.classList.add("used");
+t.innerHTML='<span class="obj">'+(_cc&&_cc.used?"✔️":"🧴")+'</span>';
+}else if(hasMech("stain")&&stainL[r][c]>0){
+t.innerHTML='<span class="obj" style="opacity:'+(stainL[r][c]===2?1:.45)+'">🧟</span>';
+}else if(mudG[r][c]===2){
+t.innerHTML='<span class="obj" style="font-size:.62em">👣</span>';
+}else if(mudG[r][c]===1){
+t.innerHTML='<span class="obj">🥾</span>';
+}
+if(fresh&&!dirty[r][c]){t.classList.remove("fresh");void t.offsetWidth;t.classList.add("fresh")}
+}
+function paintAllTiles(fresh){for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)paintTile(r,c,false)}
+function loadLevel(i){
+lv=i;const L=LEVELS[i];
+if(walkTimer){clearTimeout(walkTimer);walkTimer=null}
+walkQ=null;noHist=false;walkBase=null;walkMoved=false;
+rows=L.grid.length;cols=L.grid[0].length;
+walls=[];dirty=[];boxes=[];cleaners=[];player=null;steps=0;history=[];streak=0;locked=false;panelMode="";hintOn=false;clearHint();dashMode=false;levelMech=L.mech||"";
+// v3.4 铅笔层：重置
+pencilMode=false;draftRoute=null;clearDraft();sealedCache=null;
+syncPencilBtn();
+doors=[];frag=[];stainL=[];mudG=[];mudSteps=0;mudUsed=[];
+let floors=0,start=null;
+boardEl.innerHTML="";
+boardEl.style.setProperty("--cols",cols);
+for(let r=0;r<rows;r++){walls[r]=[];dirty[r]=[];stainL[r]=[];mudG[r]=[];mudUsed[r]=[];for(let c=0;c<cols;c++){
+const ch=L.grid[r][c];const wall=ch==="#";
+walls[r][c]=wall;dirty[r][c]=!wall;stainL[r][c]=0;mudG[r][c]=0;mudUsed[r][c]=false;
+if(!wall){floors++;if(ch==="S")start={r,c};   // M 只是泥地，不再兼作起点
+if(ch==="B"||ch==="b")boxes.push({r,c,dusty:ch==="B"});
+if(ch==="C")cleaners.push({r,c,used:false});
+if(ch===">"||ch==="<"||ch==="^"||ch==="v")doors.push({r,c,dir:ch});
+if(ch==="!")frag.push({r,c,broken:false});
+if(ch==="~")stainL[r][c]=2;
+if(ch==="M")mudG[r][c]=1;
+}
+const t=document.createElement("div");
+t.id="t"+r+"_"+c;
+boardEl.appendChild(t);
+}}
+for(const b of boxes)dirty[b.r][b.c]=false;
+total=floors;player=start;startCell={r:start.r,c:start.c};
+// 起始格开局即干净：扫把站的地方不需要再擦一遍
+// （原来起始格算脏格，要"离开"才变干净，等于白送一步，也让人以为没擦）
+dirty[start.r][start.c]=false;
+dirtyLeft=0;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){if(!walls[r][c]&&dirty[r][c])dirtyLeft++;}
+// 按地图实际存在的元素算出本关机制组合（支持一关多机制）
+mechs=[];
+if(doors.length)mechs.push("oneway");
+if(frag.length)mechs.push("fragile");
+if(cleaners.length)mechs.push("cleaner");
+if(boxes.length)mechs.push("push");
+for(let r=0;r<rows&&mechs.indexOf("stain")<0;r++)for(let c=0;c<cols;c++)if(stainL[r][c]>0){mechs.push("stain");break}
+for(let r=0;r<rows&&mechs.indexOf("mud")<0;r++)for(let c=0;c<cols;c++)if(mudG[r][c]===1){mechs.push("mud");break}
+if(L.mech==="sprint")mechs.push("sprint");
+if(L.mech&&mechs.indexOf(L.mech)<0)mechs.push(L.mech);
+levelMech=L.mech||(mechs[0]||"");
+// 第一次碰到某个机制：v4.4 起改用左侧的逐步交互教程（要玩家真的做对才前进），
+// 机制手册默认收起，玩家想看可以随时点"怎么看"
+mechOpen=-1;
+sealedCache=null;sealedOf();   // 先算死角，paintTile 才知道要不要画栅栏
+paintAllTiles();
+renderMechBar();
+tutBoot();
+dashBtn.style.display=hasMech("sprint")?"":"none";
+syncDashBtn();
+dashBtn.classList.toggle("dashon",false);
+boardEl.appendChild(playerEl);
+setPlayer(start.r,start.c,true);
+faceDir(0,1);
+lvnameEl.textContent="第"+(i+1)+"关 · "+L.name;
+lvnameEl.title=L.chapter||"";
+hidePanel();
+syncHintBtn();
+renderHintText();
+fit();
+requestAnimationFrame(fit);
+wrapEl.classList.remove("enter");void wrapEl.offsetWidth;wrapEl.classList.add("enter");
+lsSet("clean.v2.cur",i);
+updateHud();
+}
+function setPlayer(r,c,instant){
+playerEl.style.setProperty("--px",c);
+playerEl.style.setProperty("--py",r);
+if(instant){playerEl.classList.add("notrans");requestAnimationFrame(()=>requestAnimationFrame(()=>playerEl.classList.remove("notrans")))}
+}
+function faceDir(dr,dc){
+rotEl.style.transform="rotate("+(dc===1?90:dc===-1?270:dr===1?180:0)+"deg)";
+}
+// 脚上带泥时扫把屁股上挂个小泥点，让玩家看见"我现在会踩脏地面"
+function syncMudSkin(){
+if(!skinEl||!skinEl.classList)return;
+skinEl.classList.toggle("muddy",mudSteps>0);
+}
+function bump(dr,dc){
+const cls=dr===-1?"bumpU":dr===1?"bumpD":dc===-1?"bumpL":"bumpR";
+skinEl.classList.remove("bumpU","bumpD","bumpL","bumpR");
+void skinEl.offsetWidth;
+skinEl.classList.add(cls);
+skinEl.addEventListener("animationend",()=>skinEl.classList.remove(cls),{once:true});
+}
+// 逆着单向门走：门格明显亮红闪一下 + 门上箭头方向抖一下 + 一行提示
+// 原来只有"撞墙"的通用反馈，玩家分不清是墙还是走错方向的门
+let doorWarnTimer=null;
+function doorWarn(d){
+if(!d)return;
+const t=tileAt(d.r,d.c);
+if(t){
+t.classList.remove("deny");void t.offsetWidth;t.classList.add("deny");
+}
+const want=DOOR_CHAR[d.dir]||"";
+toast("这扇门只能往 "+want+" 走");
+beep(140,.1,"square",.1,0,-40);
+}
+let toastEl=null,toastTimer=null;
+function toast(msg){
+if(typeof boardEl.getBoundingClientRect!=="function")return;
+if(!boardEl.parentNode)return;
+if(!toastEl){toastEl=document.createElement("div");toastEl.id="toast";boardEl.parentNode.appendChild(toastEl)}
+toastEl.textContent=msg;
+toastEl.classList.remove("on");void toastEl.offsetWidth;toastEl.classList.add("on");
+clearTimeout(toastTimer);
+toastTimer=setTimeout(()=>{if(toastEl)toastEl.classList.remove("on")},900);
+}
+function freshTile(t){t.classList.remove("fresh");void t.offsetWidth;t.classList.add("fresh")}
+// v4.0：删掉连击浮字 ×N。棋盘上飘数字会挡住刚擦干净的格子，
+// 也把"拖地"变成算术反馈；连击感改由格子闪白 + 高点轻震屏承担。
+function popCombo(r,c,n){return}
+// 轻微震屏：只在连击高点抖一下，平时不抖
+function shake(strength){
+if(shakeOff)return;
+if(!boardEl||typeof boardEl.classList==="undefined")return;
+boardEl.style.setProperty("--shake",strength+"px");
+boardEl.classList.remove("shk");void boardEl.offsetWidth;boardEl.classList.add("shk");
+setTimeout(()=>boardEl.classList.remove("shk"),190);
+}
+let shakeOff=false;
+function cleanCell(r,c){
+if(!dirty[r][c])return;
+dirty[r][c]=false;dirtyLeft--;
+// 擦干净后脚印一起消失（否则视觉上"擦不掉"，玩家会以为没擦）
+if(mudG[r]&&mudG[r][c]===2)mudG[r][c]=0;
+paintTile(r,c,true);
+const n=++streak;
+sClean(n);
+popCombo(r,c,n);
+if(n===5||n===10||n===15)shake(n>=15?3.5:2.5);
+}
+function activateCleaner(k){
+if(!k||k.used)return;
+k.used=true;
+let n=0,st=0;
+for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+const r=k.r+dr,c=k.c+dc;
+if(r<0||r>=rows||c<0||c>=cols||walls[r][c])continue;
+// 顽固污渍（要踩两遍）被清洁剂一次带走 —— 这才是它真正省步数的地方
+if(hasMech("stain")&&stainL[r]&&stainL[r][c]>0){stainL[r][c]=0;st++}
+// 泥脚印也一起冲掉：否则"药水能洗泥"就是骗人的
+if(hasMech("mud")&&mudG[r]&&mudG[r][c]>0){mudG[r][c]=3}
+if(dirty[r][c]){dirty[r][c]=false;dirtyLeft--;n++;paintTile(r,c,true)}
+}
+paintTile(k.r,k.c,false);
+if(n||st)sClean(Math.min(10,n+st*2+3));
+toast("🧴 清洁剂生效：清掉 "+n+" 格"+(st?"、"+st+" 处顽固污渍":""));
+}
+function snapshot(){
+return{locked,dirty:dirty.map(row=>row.slice()),boxes:boxes.map(b=>({r:b.r,c:b.c,dusty:b.dusty})),cleaners:cleaners.map(k=>({...k})),player:{r:player.r,c:player.c},steps,dirtyLeft,streak,
+doors:doors.map(d=>({...d})),frag:frag.map(f=>({...f})),stainL:stainL.map(row=>row.slice()),mudG:mudG.map(row=>row.slice()),mudUsed:mudUsed.map(row=>row.slice()),mudSteps};
+}
+function restore(s){
+// 必须还原 locked：否则撤销/失败重开后 still locked，玩家点了没反应
+if(s.locked!=null)locked=s.locked;
+dirty=s.dirty.map(row=>row.slice());boxes=s.boxes.map(b=>({...b}));if(s.cleaners)cleaners=s.cleaners.map(k=>({...k}));player={r:s.player.r,c:s.player.c};steps=s.steps;dirtyLeft=s.dirtyLeft;streak=s.streak;
+if(s.doors)doors=s.doors.map(d=>({...d}));
+if(s.frag)frag=s.frag.map(f=>({...f}));
+if(s.stainL)stainL=s.stainL.map(row=>row.slice());
+if(s.mudG)mudG=s.mudG.map(row=>row.slice());
+// 回溯必须还原"泥坑是否已溅过"，否则撤销后泥坑永远溅不出泥，机制直接失效
+if(s.mudUsed)mudUsed=s.mudUsed.map(row=>row.slice());
+mudSteps=s.mudSteps!=null?s.mudSteps:mudSteps;
+paintAllTiles();setPlayer(player.r,player.c,true);updateHud();
+}
+function canEnter(r,c,dr,dc){
+if(r<0||r>=rows||c<0||c>=cols||walls[r][c])return false;
+const f=fragAt(r,c);
+if(f&&f.broken)return false;
+const d=doorAt(r,c);
+if(d){const dd=DOOR_DELTA[d.dir];if(dd[0]!==dr||dd[1]!==dc)return false}
+return true;
+}
+function cleanEnter(r,c){
+// 第二次走进脚印格：泥印被擦掉，这格才算干净，并永久干净（mudG=3）
+if(mudG[r]&&mudG[r][c]===2){
+mudG[r][c]=3;
+if(dirty[r][c]){cleanCell(r,c)}else{paintTile(r,c,false)}
+}
+if(hasMech("stain")&&stainL[r][c]>0){
+// 顽固污渍：进入即视为扫一遍；第二遍彻底干净
+stainL[r][c]--;
+if(stainL[r][c]===0){cleanCell(r,c);tutAction("stain")}else{paintTile(r,c,false)}
+}
+}
+function leaveCell(){
+const r=player.r,c=player.c;
+if(dirty[r][c]){
+if(hasMech("stain")&&stainL[r][c]>0){
+// 顽固污渍只擦一遍不够：留下淡痕，等第二遍（进入时）彻底干净
+streak++;
+}else{
+cleanCell(r,c);
+}
+}else{streak=0;sStep()}
+if(hasMech("fragile")&&fragAt(r,c)){
+const f=fragAt(r,c);
+if(!f.broken){
+f.broken=true;paintTile(r,c,false);
+tutAction("frag");
+const t=tileAt(r,c);
+if(t&&t.classList){t.classList.remove("crack");void t.offsetWidth;t.classList.add("crack")}
+beep(180,.13,"square",.09,0,-70);beep(90,.18,"triangle",.07,.06,-30);
+// 碎砖会让这一格从此擦不了：必须当场告诉玩家，否则他只会以为"没反应"
+toast("🧊 砖碎了！这格再也拖不干净");
+}
+}
+}
+// 泥脚印（v3.8 定稿）：踩进泥坑会把泥**溅到四周**——
+// 上下左右四格溅上泥点，重新算脏，必须回头各擦一遍。
+// 这是"真的有东西要擦"，而且每关只溅一次，不会无限循环。
+function stepMud(r,c){
+if(!hasMech("mud")||mudG[r][c]!==1)return false;
+if(mudUsed[r][c])return false;              // 同一个泥坑只溅一次
+mudUsed[r][c]=true;
+let hit=0;
+for(let i=0;i<4;i++){
+const nr=r+D4[i][0],nc=c+D4[i][1];
+if(nr<0||nr>=rows||nc<0||nc>=cols||walls[nr][nc])continue;
+if(mudG[nr][nc]===1)continue;             // 泥坑本身
+if(hasMech("stain")&&stainL[nr][nc]>0)continue;
+// 只对"本来已经拖干净"的格子溅泥：
+// 脏的格子反正要擦，重复标记没意义，还会让玩家分不清哪块是新脏的
+if(dirty[nr][nc])continue;
+mudG[nr][nc]=2;
+dirty[nr][nc]=true;dirtyLeft++;
+paintTile(nr,nc,false);hit++;
+}
+if(hit){
+sMud();beep(96,.16,"sawtooth",.08,0,-26);
+toast("🥾 踩进泥坑，溅脏了 "+hit+" 格干净地！回去重擦");
+tutAction("mud");
+}
+return hit>0;
+}
+function tryMove(dr,dc){
+if(locked)return false;
+if(hasMech("sprint")&&dashMode){return tryDash(dr,dc)}
+const nr=player.r+dr,nc=player.c+dc;
+faceDir(dr,dc);
+if(!canEnter(nr,nc,dr,dc)){
+const d=doorAt(nr,nc);
+if(d){doorWarn(d)}else{bump(dr,dc);sBump()}
+return false
+}
+const box=boxAt(nr,nc);
+let beyond=null;
+if(box){
+const br=nr+dr,bc=nc+dc;
+if(br<0||br>=rows||bc<0||bc>=cols||walls[br][bc]||boxAt(br,bc)||cleanerBlocks(br,bc)||fragAt(br,bc)){bump(dr,dc);sBump();return false}
+if(!canEnter(br,bc,dr,dc)){bump(dr,dc);sBump();return false}
+beyond={r:br,c:bc};
+}
+if(hintOn){hintOn=false;clearHint();syncHintBtn();renderHintText()}
+if(!noHist)history.push(snapshot());
+const oldR=player.r,oldC=player.c;
+leaveCell();
+if(box){
+if(box.dusty){dirty[nr][nc]=true;dirtyLeft++}else{dirty[nr][nc]=false}
+if(dirty[beyond.r][beyond.c]){dirty[beyond.r][beyond.c]=false;dirtyLeft--}
+box.r=beyond.r;box.c=beyond.c;
+paintTile(nr,nc,false);
+paintTile(beyond.r,beyond.c,false);
+beep(210,.07,"square",.07,0,40);
+player={r:nr,c:nc};steps++;
+setPlayer(nr,nc);
+}else{
+player={r:nr,c:nc};steps++;
+setPlayer(nr,nc);
+}
+cleanEnter(nr,nc);
+stepMud(nr,nc);
+updateHud();
+const _hit=cleaners.find(k=>!k.used&&k.r===player.r&&k.c===player.c);
+if(_hit){activateCleaner(_hit);updateHud();tutAction("cleaner")}
+// v4.4 教程：真实动作发生才推进
+if(box)tutAction("push");
+else tutAction("move");
+if(hasMech("oneway")&&doorAt(nr,nc))tutAction("oneway");
+if(dirtyLeft===0){win();return true}
+if(dirtyLeft===1&&dirty[player.r][player.c]&&stainL[player.r][player.c]===0){
+cleanCell(player.r,player.c);updateHud();win();return true;
+}
+if(steps>=LEVELS[lv].limit){fail()}
+return true;
+}
+function tryDash(dr,dc){
+faceDir(dr,dc);
+let r=player.r,c=player.c;
+let path=[];
+let pushSteps=[];
+while(true){
+const nr=r+dr,nc=c+dc;
+if(!canEnter(nr,nc,dr,dc))break;
+const box=boxAt(nr,nc);
+if(box){
+const br=nr+dr,bc=nc+dc;
+if(br<0||br>=rows||bc<0||bc>=cols||walls[br][bc]||boxAt(br,bc)||cleanerBlocks(br,bc))break;
+if(!canEnter(br,bc,dr,dc))break;
+path.push({r:nr,c:nc,box:{ref:box,beyond:{r:br,c:bc}}});
+r=nr;c=nc;
+continue;
+}
+path.push({r:nr,c:nc});
+r=nr;c=nc;
+}
+if(path.length===0){bump(dr,dc);sBump();return false}
+if(hintOn){hintOn=false;clearHint();syncHintBtn();renderHintText()}
+if(!noHist)history.push(snapshot());
+let curR=player.r,curC=player.c;
+for(const step of path){
+// 甩干：冲刺是用力一甩，滑过的顽固污渍 / 泥脚印**一次带走**
+// （普通走法要踩两遍，这是冲刺唯一的独占价值，也是它存在的理由）
+if(stainL[curR]&&stainL[curR][curC]>0){stainL[curR][curC]=0}
+if(mudG[curR]&&mudG[curR][curC]===2){mudG[curR][curC]=0}
+if(dirty[curR][curC]){
+cleanCell(curR,curC);
+}else{streak=0;sStep()}
+if(step.box){
+const box=step.box.ref;
+if(box.dusty){dirty[step.r][step.c]=true;dirtyLeft++}else{dirty[step.r][step.c]=false}
+if(dirty[step.box.beyond.r][step.box.beyond.c]){dirty[step.box.beyond.r][step.box.beyond.c]=false;dirtyLeft--}
+box.r=step.box.beyond.r;box.c=step.box.beyond.c;
+paintTile(step.r,step.c,false);paintTile(step.box.beyond.r,step.box.beyond.c,false);
+beep(210,.07,"square",.07,0,40);
+}
+player={r:step.r,c:step.c};
+setPlayer(step.r,step.c);
+curR=step.r;curC=step.c;
+}
+// 落点也要甩干：滑行是"一路甩过去"，停在最后一格时那格同样被带走
+// （否则冲刺终点永远残留一格，玩家会以为冲刺坏了）
+if(stainL[curR]&&stainL[curR][curC]>0){stainL[curR][curC]=0}
+if(dirty[curR][curC]){cleanCell(curR,curC)}
+// 整段滑行只算 1 步 —— 这才是冲刺存在的理由：擦得一样干净，但只花一步
+steps++;
+updateHud();
+tutAction("dashmove");
+if(dirtyLeft===0){win();return true}
+if(dirtyLeft===1&&dirty[player.r][player.c]&&stainL[player.r][player.c]===0){
+cleanCell(player.r,player.c);updateHud();win();return true;
+}
+if(steps>=LEVELS[lv].limit){fail()}
+return true;
+}
+function toggleDash(){if(!hasMech("sprint"))return;dashMode=!dashMode;syncDashBtn();if(dashMode)tutAction("dash")}
+function syncDashBtn(){
+if(!dashBtn)return;
+dashBtn.classList.toggle("dashon",dashMode);
+dashBtn.innerHTML=(dashMode?"🏃 冲刺中":"🏃 冲刺")+'<span class="kk">X</span>';
+}
+dashBtn.onclick=()=>{toggleDash()};
+function undo(){
+if(pencilMode){ // 草稿模式下撤销 = 退掉草稿的最后一格
+draftUndo();
+return;
+}
+endWalk();
+if(locked||!history.length)return;
+restore(history.pop());
+sUndo();
+}
+// ---------- 点击寻路：点哪走哪 ----------
+const D4=[[-1,0],[1,0],[0,-1],[0,1]];
+const WALK_DELAY=62;
+function bfsPath(allowPush,isGoal){
+const N=rows*cols;
+const prev=new Int32Array(N).fill(-2);
+const si=player.r*cols+player.c;
+prev[si]=-1;
+const q=[si];
+let goal=-1;
+for(let h=0;h<q.length;h++){
+const cur=q[h],cr=(cur/cols)|0,cc=cur%cols;
+if(cur!==si&&isGoal(cr,cc)){goal=cur;break}
+for(let i=0;i<4;i++){
+const dr=D4[i][0],dc=D4[i][1];
+const nr=cr+dr,nc=cc+dc;
+if(nr<0||nr>=rows||nc<0||nc>=cols)continue;
+const ni=nr*cols+nc;
+if(prev[ni]!==-2)continue;
+if(!canEnter(nr,nc,dr,dc))continue;
+const bx=boxAt(nr,nc);
+if(bx){
+if(!allowPush)continue;
+const br=nr+dr,bc=nc+dc;
+if(br<0||br>=rows||bc<0||bc>=cols||walls[br][bc]||boxAt(br,bc)||cleanerBlocks(br,bc))continue;
+if(!canEnter(br,bc,dr,dc))continue;
+}
+prev[ni]=cur;q.push(ni);
+}
+}
+if(goal<0)return null;
+const path=[];
+let k=goal;
+while(k!==si){
+const p=prev[k];
+path.push([((k/cols)|0)-((p/cols)|0), (k%cols)-(p%cols)]);
+k=p;
+}
+path.reverse();
+return path;
+}
+function flashTap(r,c){
+const t=tileAt(r,c);
+if(!t)return;
+t.classList.remove("tap");
+void t.offsetWidth;
+t.classList.add("tap");
+setTimeout(()=>t.classList.remove("tap"),520);
+}
+function tapSfx(){beep(520,.05,"sine",.05,0,60)}
+function noSfx(){beep(170,.09,"sine",.05,0,-45)}
+function tapMove(tr,tc){
+if(locked)return;
+if(draftWalking)return;   // 草稿正在按路线走，别让中途点击把它打断
+if(tr<0||tr>=rows||tc<0||tc>=cols)return;
+endWalk();
+if(tr===player.r&&tc===player.c)return;
+// 草稿模式：点格 = 加入草稿路线，不真走
+if(pencilMode){draftAppend(tr,tc);return}
+// 冲刺关：点了冲刺按钮时，朝点击方向整段滑出去
+if(hasMech("sprint")&&dashMode){
+const drw=tr-player.r,dcw=tc-player.c;
+if(!drw&&!dcw)return;
+if(Math.abs(drw)>=Math.abs(dcw))tryDash(drw>0?1:-1,0);
+else tryDash(0,dcw>0?1:-1);
+return;
+}
+let path=bfsPath(false,(r,c)=>r===tr&&c===tc);
+if(!path)path=bfsPath(true,(r,c)=>r===tr&&c===tc);
+if(!path)path=bfsPath(false,(r,c)=>Math.abs(r-tr)+Math.abs(c-tc)===1);
+if(!path)path=bfsPath(true,(r,c)=>Math.abs(r-tr)+Math.abs(c-tc)===1);
+if(!path||!path.length){flashTap(tr,tc);noSfx();return}
+flashTap(tr,tc);
+tapSfx();
+walkBase=snapshot();
+walkMoved=false;
+noHist=true;
+walkQ=path;
+stepWalk();
+}
+function stepWalk(){
+walkTimer=null;
+if(!walkQ||!walkQ.length){endWalk();return}
+if(locked){endWalk();return}
+const d=walkQ.shift();
+const ok=tryMove(d[0],d[1]);
+if(ok)walkMoved=true;
+if(locked){endWalk();return}            // 中途通关或超步数，正常收尾
+if(!ok){
+if(draftWalking){draftAbort();return}   // 草稿走不通：整体回滚，草稿留着
+endWalk();return;
+}
+if(!walkQ.length){endWalk();return}
+walkTimer=setTimeout(stepWalk,WALK_DELAY);
+}
+function endWalk(){
+if(walkTimer){clearTimeout(walkTimer);walkTimer=null}
+walkQ=null;
+draftWalking=false;draftSaved=null;
+if(noHist){
+noHist=false;
+// 一次点击的整段行走合并成一步撤销，避免连按十几次撤销
+if(walkMoved&&walkBase)history.push(walkBase);
+walkBase=null;walkMoved=false;
+updateHud();
+}
+}
+function updateHud(){
+const L=LEVELS[lv];
+stepsV.textContent=steps;
+stepsV.className=steps>L.two?"danger":steps>L.par?"warn":"";
+stepsT.textContent="/"+L.limit;
+cleanV.textContent=(total-dirtyLeft)+"/"+total;
+goalV.innerHTML="⭐3≤"+L.par+" · ⭐2≤"+L.two;
+barFill.style.width=Math.min(100,steps/L.limit*100)+"%";
+barFill.style.background=steps>L.two?"linear-gradient(90deg,#ff9a6e,#ff6e6e)":steps>L.par?"linear-gradient(90deg,#ffd76e,#ffb06e)":"linear-gradient(90deg,#7be3a2,#b7f06e)";
+$("#btnUndo").disabled=pencilMode?!(draftRoute&&draftRoute.length>1):!history.length;
+$("#btnUndo").innerHTML=(pencilMode?"↩ 退一格":"↩ 撤销")+'<span class="kk">Z</span>';
+}
+function solCountText(L){
+// 冲刺关的"路线条数"没有意义：同一串方向键，走/冲混着用就有无数种等价写法，
+// 数出来是 500+ 这种假数字，反而让玩家觉得数据是编的。干脆不显示条数。
+if(L.mech==="sprint")return "很多";
+return L.sols+(L.more?"+":"");
+}
+// ================= 逐步教程（v4.4） =================
+// 设计：一次只显示一步。玩家必须真的做出那个动作（移动 / 推箱 / 踩药水 / 穿门 / 踩碎砖…），
+// 检测到动作发生才进下一步，而不是丢一段文字让人自己悟。
+// 每个机制只在"第一次遇到"时教一次；教过写进 localStorage，之后不再打扰。
+const TUT={
+oneway:[
+ {t:"看到地上那块带箭头的方格了吗？那是<b>单向门</b>。",k:"别急着冲过去，先看清箭头朝哪边。"},
+ {t:"现在<b>顺着箭头</b>穿过那扇门，走一格就行。",k:"检验：走过去没被拦。",wait:"oneway"},
+ {t:"走过去了。<b>门只许顺着走</b>——想原路退回会被挡住。",k:"记住：门约束的是进入方向。"}
+],
+fragile:[
+ {t:"蓝白色的砖是<b>脆砖</b>：踩上去那格当场干净，但一离开就碎。",k:"碎掉的格子永远擦不了。"},
+ {t:"先<b>绕开脆砖</b>，把别的地拖完。",k:"脆砖要留到最后。"},
+ {t:"现在<b>踩上脆砖</b>，让它是你的最后一站。",k:"检验：踩完应该正好通关。",wait:"frag"}
+],
+push:[
+ {t:"前面那个柜子挡路了。带灰的柜子推走后<b>原地会留一层灰</b>。",k:"灰尘格要回头再拖一次。"},
+ {t:"朝柜子走过去，把它<b>推开</b>。",k:"检验：柜子挪开了，路通了。",wait:"push"},
+ {t:"柜子推开了。<b>先想好推到哪</b>，别把唯一的通道堵死。"}
+],
+cleaner:[
+ {t:"四周都是墙、走不进去的那格标着 🔒，那是<b>死角</b>。",k:"走路永远清不到它。"},
+ {t:"站到死角的<b>斜对角</b>，那里有瓶 🧴 清洁剂。",k:"药水能隔墙渗 3×3。"},
+ {t:"<b>踩上药水</b>，一次把周围 3×3 清干净。",k:"检验：死角也一起干净了。",wait:"cleaner"}
+],
+stain:[
+ {t:"深色的污渍是<b>顽固污渍</b>，踩一遍只留淡痕，要踩两遍。",k:"一遍不够，别以为坏了。"},
+ {t:"先<b>走遍其它地面</b>，把顽固污渍留在路线里。",k:"它需要被经过两次。"},
+ {t:"<b>回头再踩一次</b>那块残留的污渍。",k:"检验：淡痕消失了。",wait:"stain"}
+],
+mud:[
+ {t:"棕色的坑是<b>泥坑</b>。踩进去会把四周<b>已经擦干净</b>的地溅脏。",k:"每坑只溅一次。"},
+ {t:"<b>先擦干净周围</b>，最后再踩泥坑。",k:"越早踩，要回头补的越多。"},
+ {t:"<b>踩进泥坑</b>，然后回去把溅脏的格子重擦。",k:"检验：脚印格踩第二遍就干净。",wait:"mud"}
+],
+sprint:[
+ {t:"<b>冲刺</b>：开起来之后点一次方向，会一路滑到撞墙，<b>整条走廊只算 1 步</b>。",k:"按 X 或点「🏃 冲刺」开启。"},
+ {t:"<b>开启冲刺</b>（X），让它亮起来。",k:"检验：按钮变绿。",wait:"dash"},
+ {t:"现在<b>点一个方向</b>，一口气滑到底。",k:"检验：滑过一整条，只加 1 步。",wait:"dashmove"}
+]
+};
+let tutMech=null, tutIdx=0, tutDone=false;
+function tutSeen(){try{return JSON.parse(lsGet("clean.v4.tut")||"[]")}catch(e){return[]}}
+function tutMark(m){const a=tutSeen();if(a.indexOf(m)<0){a.push(m);lsSet("clean.v4.tut",JSON.stringify(a))}}
+function tutClean(){const b=document.querySelector("#board");if(b)b.querySelectorAll(".tuthint").forEach(t=>t.classList.remove("tuthint"))}
+function tutHighlight(){
+tutClean();
+if(!tutMech)return;
+let tr=-1,tc=-1;
+if(tutMech==="oneway"&&doors.length){tr=doors[0].r;tc=doors[0].c}
+else if(tutMech==="fragile"&&frag.length){tr=frag[0].r;tc=frag[0].c}
+else if(tutMech==="cleaner"&&cleaners.length){tr=cleaners[0].r;tc=cleaners[0].c}
+else if(tutMech==="stain"){for(let r=0;r<rows&&tr<0;r++)for(let c=0;c<cols;c++){if(stainL[r][c]>0){tr=r;tc=c;break}}}
+else if(tutMech==="mud"){for(let r=0;r<rows&&tr<0;r++)for(let c=0;c<cols;c++){if(mudG[r][c]===1){tr=r;tc=c;break}}}
+else if(tutMech==="push"&&boxes.length){tr=boxes[0].r;tc=boxes[0].c}
+if(tr>=0){const t=tileAt(tr,tc);if(t&&t.classList)t.classList.add("tuthint")}
+}
+function renderTut(){
+const el=document.querySelector("#tut");
+if(!el)return;
+const steps=TUT[tutMech];
+if(!tutMech||!steps||tutDone||!steps[tutIdx]){el.classList.remove("show");el.innerHTML="";tutClean();return}
+el.classList.add("show");
+const s=steps[tutIdx];
+let dots="";
+for(let i=0;i<steps.length;i++)dots+='<span class="tdot'+(i<tutIdx?" done":i===tutIdx?" on":"")+'"></span>';
+let h='<div class="ttop"><span>👣 上手 '+(tutIdx+1)+'/'+steps.length+'</span><span class="tdots">'+dots+'</span></div>';
+h+='<div class="tstep">'+s.t+'</div>';
+if(s.k)h+='<div class="tk">'+s.k+'</div>';
+if(s.wait)h+='<div class="twait">等你操作…</div>';
+else h+='<button class="tnext" id="tutNext">'+(tutIdx===steps.length-1?"知道了":"下一步 ›")+'</button>';
+h+='<button class="tskip" id="tutSkip">跳过教程</button>';
+el.innerHTML=h;
+const nb=el.querySelector("#tutNext");
+if(nb)nb.onclick=()=>advanceTut();
+const sb=el.querySelector("#tutSkip");
+if(sb)sb.onclick=()=>tutFinish();
+tutHighlight();
+}
+function advanceTut(){
+const steps=TUT[tutMech];
+if(!steps)return;
+tutIdx++;
+if(tutIdx>=steps.length){tutFinish();return}
+const el=document.querySelector("#tut");
+if(el){el.classList.add("pulse");setTimeout(()=>el.classList.remove("pulse"),520)}
+renderTut();
+beep(660,.05,"sine",.05,0,40);
+}
+// 玩家真的做出了这一步要求的动作，才放行
+function tutAction(kind){
+if(!tutMech||tutDone)return;
+const steps=TUT[tutMech];
+const s=steps[tutIdx];
+if(!s||s.wait!==kind)return;
+advanceTut();
+}
+function tutFinish(){
+tutDone=true;tutMark(tutMech);
+tutMech=null;tutIdx=0;
+renderTut();
+}
+function tutBoot(){
+tutDone=false;tutMech=null;tutIdx=0;
+const seen=tutSeen();
+const fresh=mechs.find(m=>TUT[m]&&seen.indexOf(m)<0);
+if(!fresh){renderTut();return}
+tutMech=fresh;
+renderTut();
+}
+
+
+// 机制说明条：支持一关多机制；每个机制可展开三条分步引导
+// v4.4：逐步教程（#tut）接管"第一次见新机制"的教学，这里的文字退为随时可查的手册
+let mechOpen=-1;   // 当前展开分步引导的机制下标
+function renderMechBar(){
+if(!mechs.length){mechEl.innerHTML="";mechEl.classList.remove("show");mechOpen=-1;return}
+mechEl.classList.add("show");
+if(mechOpen>=mechs.length)mechOpen=-1;
+let h="";
+for(let i=0;i<mechs.length;i++){
+const m=MECH_INFO[mechs[i]];if(!m)continue;
+const open=i===mechOpen;
+h+='<div class="mrow'+(open?" open":"")+'" data-m="'+i+'">'
+ +'<div class="mhead"><span class="mico">'+m.icon+'</span><b>'+m.name+'</b>'
+ +'<span class="mrule">'+m.rule+'</span>'
+ +'<button class="mbtn" data-m="'+i+'">'+(open?"收起":"怎么看")+'</button></div>';
+if(open){
+h+='<ol class="msteps">';
+for(const st of m.steps)h+='<li>'+st+'</li>';
+h+='</ol>';
+}
+h+='</div>';
+}
+mechEl.innerHTML=h;
+mechEl.querySelectorAll(".mbtn").forEach(b=>{
+b.onclick=()=>{const i=+b.dataset.m;
+mechOpen=mechOpen===i?-1:i;
+// 点在已展开那条的"收起"上才收；点别的条目直接切过去（同一时间只展开一条，
+// 否则多机制关卡展开两三条会把棋盘挤到要滚动）
+if(b.textContent==="收起")mechOpen=-1;
+renderMechBar();beep(mechOpen<0?420:660,.04,"sine",.05,0,30);
+// 展开后如果棋盘被推出视口，滚回棋盘顶部
+if(mechOpen>=0)requestAnimationFrame(()=>{const wr=document.querySelector("#boardwrap");if(wr)wr.scrollIntoView({block:"nearest",behavior:"smooth"})});
+};
+});
+}
+function renderHintText(){
+const L=LEVELS[lv];
+const _sc=solCountText(L);
+const cnt='<span class="sols">'+(L.mech==="sprint"?"一步能滑一整条直线，最短走法有很多种":("本关已找到 "+_sc+" 条最短路线"))+'</span>';
+if(hintOn){
+hintEl.innerHTML='<b>💡 最优路线：'+L.par+' 步</b>（箭头已画在棋盘上，走一步自动收起）<br>'+cnt;
+}else if(pencilMode){
+hintEl.innerHTML='<b>✏️ 草稿模式</b>：点棋盘连出路线（蓝虚线），<b>再点一下终点 ▶ 就开始按这条路走</b>（或按 P）。草稿不花步数，Esc 取消。';
+}else{
+hintEl.innerHTML=L.hint+'<br>'+cnt+'<br><span class="sols">✏️ 草稿(P)：画路线后点终点 ▶ 执行，不花步数</span>';
+}
+}
+function syncHintBtn(){
+hintBtn.classList.toggle("on",hintOn);
+hintBtn.innerHTML=(hintOn?"💡 收起":"💡 提示")+'<span class="kk">H</span>';
+}
+function clearHint(){if(hintSvg){hintSvg.remove();hintSvg=null}}
+function toggleHint(){
+hintOn=!hintOn;
+clearHint();
+syncHintBtn();
+renderHintText();
+if(hintOn)drawHint();
+}
+function drawHint(){
+clearHint();
+if(!hintOn)return;
+const L=LEVELS[lv],sol=L.sol;
+if(!sol)return;
+const gap=2;
+const cw=boardEl.clientWidth,ch=boardEl.clientHeight;
+if(!cw||!ch)return;
+const cell=(cw-(cols-1)*gap)/cols;
+if(cell<=0)return;
+const ns="http://www.w3.org/2000/svg";
+const svg=document.createElementNS(ns,"svg");
+svg.id="hintSvg";
+svg.setAttribute("viewBox","0 0 "+cw+" "+ch);
+const defs=document.createElementNS(ns,"defs");
+const marker=document.createElementNS(ns,"marker");
+marker.setAttribute("id","hintArrow");
+marker.setAttribute("markerUnits","userSpaceOnUse");
+marker.setAttribute("markerWidth","11");
+marker.setAttribute("markerHeight","11");
+marker.setAttribute("refX","8");
+marker.setAttribute("refY","5.5");
+marker.setAttribute("orient","auto");
+const mp=document.createElementNS(ns,"path");
+mp.setAttribute("d","M0,0 L11,5.5 L0,11 Z");
+mp.setAttribute("fill","#ffb86e");
+marker.appendChild(mp);defs.appendChild(marker);svg.appendChild(defs);
+let r=startCell.r,c=startCell.c;
+const pts=[];
+const px=()=>c*(cell+gap)+cell/2,py=()=>r*(cell+gap)+cell/2;
+pts.push([px(),py()]);
+// 大写=普通走一格，小写=冲刺：按真实规则一路滑到走不了为止，箭头才是真路线
+for(const ch of sol){
+const dd=DELTA[ch.toUpperCase()];if(!dd)break;
+if(ch!==ch.toUpperCase()){
+while(canEnter(r+dd[0],c+dd[1],dd[0],dd[1])){
+r+=dd[0];c+=dd[1];
+pts.push([px(),py()]);
+if(boxAt(r,c))break;
+}
+}else{
+r+=dd[0];c+=dd[1];
+pts.push([px(),py()]);
+}
+}
+const sw=Math.max(2,Math.min(4,cell*.09));
+for(let i=0;i<pts.length-1;i++){
+const ln=document.createElementNS(ns,"line");
+ln.setAttribute("x1",pts[i][0]);ln.setAttribute("y1",pts[i][1]);
+ln.setAttribute("x2",pts[i+1][0]);ln.setAttribute("y2",pts[i+1][1]);
+ln.setAttribute("stroke","rgba(255,184,110,.78)");
+ln.setAttribute("stroke-width",sw);
+ln.setAttribute("stroke-linecap","round");
+ln.setAttribute("marker-end","url(#hintArrow)");
+svg.appendChild(ln);
+}
+const addBadge=(x,y,txt,fill)=>{
+const ci=document.createElementNS(ns,"circle");
+ci.setAttribute("cx",x);ci.setAttribute("cy",y);ci.setAttribute("r",Math.max(7,cell*.21));
+ci.setAttribute("fill",fill);ci.setAttribute("opacity",".95");
+svg.appendChild(ci);
+const tx=document.createElementNS(ns,"text");
+tx.setAttribute("x",x);tx.setAttribute("y",y+Math.max(3,cell*.075));
+tx.setAttribute("text-anchor","middle");
+tx.setAttribute("font-size",Math.max(8,cell*.24));
+tx.setAttribute("font-weight","800");
+tx.setAttribute("fill","#241f3d");
+tx.textContent=txt;
+svg.appendChild(tx);
+};
+addBadge(pts[0][0],pts[0][1],"起","#7be3a2");
+addBadge(pts[pts.length-1][0],pts[pts.length-1][1],"终","#ffcf6e");
+boardEl.appendChild(svg);
+hintSvg=svg;
+}
+function showPanel(mode,html){
+panelMode=mode;
+// 结算面板不加关闭叉（必须选一个动作），其余面板右上角都有 ×
+const closable=mode!=="win";
+panelEl.innerHTML=(closable?'<button class="pclose" id="p_x" aria-label="关闭">✕</button>':"")+html;
+overlayEl.classList.add("show");
+if(closable){const x=$("#p_x");if(x)x.onclick=hidePanel}
+}
+function hidePanel(){panelMode="";overlayEl.classList.remove("show")}
+overlayEl.addEventListener("click",e=>{
+if(e.target!==overlayEl)return;
+if(panelMode==="win"||panelMode==="fail")return;  // 结算必须选动作
+hidePanel();
+});
+function win(){
+locked=true;const L=LEVELS[lv];
+const stars=steps<=L.par?3:steps<=L.two?2:1;
+const old=loadBest(lv);
+const rec=old&&old.s!=null&&steps<old.s;
+const best={s:Math.min(old&&old.s!=null?old.s:9999,steps),st:Math.max(old?old.st||0:0,stars)};
+saveBest(lv,best);
+sWin(stars);
+const last=lv===LEVELS.length-1;
+showPanel("win",'<h2>✨ 一尘不染！</h2><div class="stars">'+[1,2,3].map(i=>'<span class="'+(i<=stars?"":"dim")+'">⭐</span>').join("")+'</div><div class="meta">本关用了 <b>'+steps+'</b> 步'+(steps<=L.par?"（完美路线！）":"")+'<br>⭐3 ≤'+L.par+' · ⭐2 ≤'+L.two+(rec?' <span class="rec">🎊 新纪录！</span>':"")+'</div><div class="small">本关已找到 '+solCountText(L)+' 条不同的最短路线，你走出了其中一条。</div><div class="row"><button class="btn" id="p_again">再拖一次</button>'+(last?'<button class="btn primary" id="p_lvls">全部关卡</button>':'<button class="btn primary" id="p_next">下一关 →</button>')+'</div>');
+$("#p_again").onclick=()=>{hidePanel();loadLevel(lv)};
+if(last){$("#p_lvls").onclick=()=>{hidePanel();showLevels()}}else{$("#p_next").onclick=()=>{hidePanel();loadLevel(lv+1)}}
+}
+function fail(){
+locked=true;sFail();
+showPanel("fail",'<h2>😅 就差一点！</h2><div class="meta">步数用完，地板上还剩 <b>'+dirtyLeft+'</b> 格污渍<br>最优只要 <b>'+LEVELS[lv].par+'</b> 步，再想想顺序。</div><div class="row"><button class="btn" id="p_undo">↩ 撤销一步</button><button class="btn" id="p_hint">💡 看最优路线</button><button class="btn primary" id="p_retry">重新开始</button></div>');
+$("#p_undo").onclick=()=>{hidePanel();locked=false;undo()};
+$("#p_hint").onclick=()=>{hidePanel();locked=false;if(!hintOn)toggleHint()};
+$("#p_retry").onclick=()=>{hidePanel();loadLevel(lv)};
+}
+function showLevels(){
+let cards="";let lastChapter="";
+LEVELS.forEach((L,i)=>{
+if(L.chapter!==lastChapter){cards+='<div class="chapter">'+(L.chapter||"")+'</div>';lastChapter=L.chapter;}
+const b=loadBest(i);
+const st=b?b.st||0:0;
+const multi=L.sols>1?'<span class="pill">多解 '+solCountText(L)+'</span>':"";
+cards+='<div class="lvlcard'+(i===lv?" cur":"")+'" data-i="'+i+'"><div class="num">'+(i+1)+'</div><div><div class="nm">'+L.name+multi+'</div><div class="sub">⭐3 ≤'+L.par+' · 上限 '+L.limit+' 步</div></div><div class="bt">'+(st?"⭐".repeat(st)+"<br>"+b.s+"步":"未通关")+'</div></div>';
+});
+showPanel("levels",'<h2>☰ 全部 '+LEVELS.length+' 关</h2><div class="small" style="margin-top:2px">点任意关卡进入 · 点右上角 ✕ 或空白处返回当前关</div><div style="margin-top:8px">'+cards+'</div><div class="row"><button class="btn primary" id="p_close">返回到第 '+(lv+1)+' 关</button></div>');
+panelEl.querySelectorAll(".lvlcard").forEach(el=>el.onclick=()=>{hidePanel();loadLevel(+el.dataset.i)});
+$("#p_close").onclick=hidePanel;
+}
+function fit(){
+const gap=GAP;
+const coarse=window.matchMedia&&window.matchMedia("(pointer:coarse)").matches;
+// 桌面端提示在左侧，不占纵向空间；窄屏（<=760px）侧栏折到棋盘下方，整页允许滚动
+const stacked=window.innerWidth<=760;
+const wrapPad=coarse?8:22;   // #boardwrap 内边距 + 阴影余量
+const sidePad=coarse?4:12;
+const stageEl=$("#stage"),sideEl=$("#side"),ctlEl=$("#controls");
+
+// ---- 棋盘必须落在整页正中 ----
+// 侧栏留在流内、紧贴棋盘左侧；#stage 右侧有一块与侧栏等宽的镜像占位，
+// 于是「侧栏 + 棋盘 + 占位」求和居中，棋盘中心 = 视口中心。
+// 宽度不够时不取消占位，而是把侧栏收窄（286 → 236 → 190），棋盘始终居中。
+const SIDE_GAP=14;
+// 侧栏分三档：宽 → 中 → 窄。只收窄侧栏、始终保留右侧镜像，棋盘就不会移位。
+const SIDE_TIERS=[286,236,190];
+let SIDE_W=286;
+if(stageEl){
+const minCellW=cols>=14?18:24;
+const minBoardW=cols*minCellW+(cols-1)*gap+wrapPad*2;
+if(!stacked&&!coarse){
+for(const w of SIDE_TIERS){
+if(window.innerWidth>=(w+SIDE_GAP)*2+minBoardW){SIDE_W=w;break}
+SIDE_W=SIDE_TIERS[SIDE_TIERS.length-1];
+}
+}
+const slim=SIDE_W<286;
+if(stageEl.classList.contains("narrow")!==slim){
+stageEl.classList.toggle("narrow",slim);
+void stageEl.offsetWidth;
+}
+if(!stacked&&!coarse)stageEl.style.setProperty("--sideW",SIDE_W+"px");
+}
+
+// 列数多的关（>14 列）放宽舞台，否则会被压到 24px 一格、几乎点不准。
+if(stageEl){
+const wantWide=cols>14&&!stacked&&!coarse;
+if(stageEl.classList.contains("wide")!==wantWide){
+stageEl.classList.toggle("wide",wantWide);
+void stageEl.offsetWidth;
+}
+}
+const narrow=!stacked&&!coarse&&stageEl&&stageEl.classList.contains("narrow");
+const stageW=stageEl?Math.min(stageEl.clientWidth||window.innerWidth,window.innerWidth):window.innerWidth;
+// 居中布局下棋盘两侧已被占位吃掉 SIDE_W，可用宽度只剩「视口 − 两块占位」；
+// 旧并排布局只扣掉左侧栏一次。
+const sideReserve=(stacked||coarse)?0:(SIDE_W+14)*2;
+const availW=stageW-sidePad*2-wrapPad-sideReserve;
+
+// ---- 纵向预算：一次算清"棋盘以外到底占了多少"，不再逐轮试 ----
+// 关键是用 #stage 的顶边位置当分界线：它已经包含了 body 上内边距、header、hud、进度条，
+// 而不用去猜 #header 的 id（header 根本没有 id，早期按 id 取高度一直是 0，这就是
+// 9×9 关卡在 1440×900 下会超出 86px 的原因）。
+//（求解器 / 审计脚本用极简 DOM 跑引擎，没有 getBoundingClientRect / getComputedStyle，这里必须降级成 0）
+const rectOf=(el,k)=>{try{return el&&typeof el.getBoundingClientRect==="function"?el.getBoundingClientRect()[k]:0}catch(e){return 0}};
+const cssNum=(el,k)=>{try{return el&&typeof getComputedStyle==="function"?(parseFloat(getComputedStyle(el)[k])||0):0}catch(e){return 0}};
+// 先把上一轮的居中偏移清零再测量，否则 stageTop 会包含它，预算一轮轮缩、格子自我震荡
+if(stageEl&&typeof stageEl.style==="object")stageEl.style.marginTop="0";
+const stageTop=rectOf(stageEl,"top");
+const ctlH=rectOf(ctlEl,"height");
+const ctlMt=ctlEl?cssNum(ctlEl,"marginTop"):0;
+const bodyPB=cssNum(document.body,"paddingBottom");
+// 顶端留 1px 余量，避免亚像素精度导致刚好溢出
+const stageBudget=Math.max(180,Math.floor(window.innerHeight-stageTop-ctlH-ctlMt-bodyPB-1));
+
+// 侧栏永远不超过这块预算：内容再长也在栏内滚动，绝不把棋盘/按钮顶出视口。
+// 窄屏是堆叠布局，CSS 里已用 !important 放开上限，这里只在桌面端生效。
+if(sideEl&&!stacked&&!coarse)sideEl.style.maxHeight=stageBudget+"px";
+
+const boardH=Math.max(140,stageBudget-2);
+let cell=Math.floor(Math.min((availW-(cols-1)*gap)/cols,(boardH-(rows-1)*gap)/rows));
+// 列数多的关允许缩到更小，宁可格子小一点也别横向撑出屏幕
+const minCell=cols>=18?14:(cols>=14?18:24);
+cell=Math.max(minCell,Math.min(coarse?110:60,cell));
+wrapEl.style.setProperty("--cell",cell+"px");
+wrapEl.style.setProperty("--gap",gap+"px");
+
+// 兜底：亚像素/字体差异可能让底部按钮差几像素被顶出视口。
+// 单调递减地每次收 1px，最多 6 次 —— 只减不增，不会像早期那样自我震荡缩到底。
+for(let k=0;k<6;k++){
+if(!ctlEl||typeof ctlEl.getBoundingClientRect!=="function")break;
+const over=ctlEl.getBoundingClientRect().bottom-(window.innerHeight-1);
+if(over<=0)break;
+if(cell<=minCell)break;
+cell--;
+wrapEl.style.setProperty("--cell",cell+"px");
+}
+// 版面固定：header / HUD / 进度条贴顶，按钮条贴底，#stage 用 flex:1 吃掉中间剩余高度，
+// 棋盘在里面 align-items:center 居中 —— 于是棋盘上下的空隙天然相等，不需要额外的居中偏移。
+// （早先试过给 body 补 paddingTop 把整组居中，但那样标题就不贴顶了。）
+if(hintOn)drawHint();
+}
+// 自动化验证 / 排查用的只读钩子（不参与任何游戏逻辑，正常游玩完全不受影响）
+window.__clean={
+st:()=>({locked,dirtyLeft,steps,r:player.r,c:player.c,rows,cols,dashMode,levelMech}),
+dash:v=>{dashMode=!!v},
+move:(dr,dc)=>tryMove(dr,dc),
+load:i=>loadLevel(i),
+levels:()=>LEVELS.map(l=>({name:l.name,par:l.par,mech:l.mech,sol:l.sol,grid:l.grid})),
+tut:()=>({mech:tutMech,idx:tutIdx,done:tutDone}),
+};
+window.addEventListener("resize",fit);
+window.addEventListener("keydown",e=>{
+if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+if(overlayEl.classList.contains("show")){
+if(e.code==="Enter"||e.code==="Space"){e.preventDefault();const b=panelEl.querySelector(".btn.primary");if(b)b.click()}
+if(e.code==="Escape"&&panelMode==="levels")hidePanel();
+return;
+}
+// ---- 方向键 / WASD：原来只绑了快捷键，方向键完全没接，所以"按键盘没反应" ----
+const k=e.key;
+let dr=0,dc=0;
+if(k==="ArrowUp"||k==="w"||k==="W"||k==="8")dr=-1;
+else if(k==="ArrowDown"||k==="s"||k==="S"||k==="2")dr=1;
+else if(k==="ArrowLeft"||k==="a"||k==="A"||k==="4")dc=-1;
+else if(k==="ArrowRight"||k==="d"||k==="D"||k==="6")dc=1;
+if(dr||dc){
+e.preventDefault();          // 顺手拦住页面滚动
+if(!locked)tryMove(dr,dc);
+return;
+}
+if(e.code==="KeyZ"||e.code==="KeyU"){e.preventDefault();undo();return}
+if(e.code==="KeyR"){e.preventDefault();loadLevel(lv);return}
+if(e.code==="KeyH"){e.preventDefault();toggleHint();return}
+if(e.code==="KeyX"&&hasMech("sprint")){e.preventDefault();toggleDash();return}
+if(e.code==="KeyP"){e.preventDefault();if(pencilMode)draftCommit();else togglePencil();return}
+if(e.code==="Escape"){
+if(pencilMode){togglePencil();return}
+if(hintOn){toggleHint();return}
+}
+});
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(b)b.blur()});
+// 棋盘点击 / 轻触寻路
+const GAP=2;
+function cellFromEvent(x,y){
+const rect=boardEl.getBoundingClientRect();
+if(!rect.width||!rect.height)return null;
+// 优先用 fit() 写进 --cell 的值；拿不到就用棋盘实测宽度反推
+let cell=parseFloat(wrapEl.style.getPropertyValue("--cell"));
+if(!cell||!isFinite(cell))cell=(boardEl.clientWidth-(cols-1)*GAP)/cols;
+if(!cell||cell<=0||!isFinite(cell))return null;
+const lx=x-rect.left,ly=y-rect.top;
+const c=Math.floor(lx/(cell+GAP)),r=Math.floor(ly/(cell+GAP));
+if(r<0||r>=rows||c<0||c>=cols)return null;
+return[r,c];
+}
+boardEl.addEventListener("pointerdown",e=>{
+if(e.pointerType==="mouse"&&e.button!==0)return;
+const p=cellFromEvent(e.clientX,e.clientY);
+if(!p)return;
+e.preventDefault();
+tapMove(p[0],p[1]);
+});
+let touchStart=null;
+wrapEl.addEventListener("touchstart",e=>{
+if(e.touches.length>1)return;
+touchStart=[e.touches[0].clientX,e.touches[0].clientY];
+},{passive:true});
+wrapEl.addEventListener("touchmove",e=>{
+// 滑动只用于取消点击，不再当方向键
+if(!touchStart)return;
+const dx=e.touches[0].clientX-touchStart[0],dy=e.touches[0].clientY-touchStart[1];
+if(Math.abs(dx)>14||Math.abs(dy)>14)touchStart=null;
+},{passive:true});
+wrapEl.addEventListener("touchend",e=>{touchStart=null},{passive:true});
+$("#btnUndo").onclick=()=>undo();
+$("#btnRestart").onclick=()=>loadLevel(lv);
+$("#btnHint").onclick=toggleHint;
+$("#btnPencil").onclick=()=>{if(pencilMode)draftCommit();else togglePencil()};
+$("#btnLevels").onclick=showLevels;
+$("#hdrPrev").onclick=()=>loadLevel((lv-1+LEVELS.length)%LEVELS.length);
+$("#hdrNext").onclick=()=>loadLevel((lv+1)%LEVELS.length);
+const muteBtn=$("#muteBtn");
+function syncMute(){muteBtn.textContent=muted?"🔇":"🔊"}
+muteBtn.onclick=()=>{muted=!muted;lsSet("clean.mute",muted?"1":"0");syncMute();if(!muted)sStep()};
+syncMute();
+const savedCur=parseInt(lsGet("clean.v2.cur"),10);
+loadLevel(!isNaN(savedCur)&&savedCur>=0&&savedCur<LEVELS.length?savedCur:0);
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#05080f">
+<title>反向俄罗斯方块 · 模式选择</title>
+<style>
+  :root {
+    --bg: #05080f;
+    --panel: #101827;
+    --panel-2: #16223a;
+    --line: #22304d;
+    --text: #e6edf7;
+    --muted: #8fa3c4;
+    --accent: #22d3ee;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(900px 600px at 50% -10%, #10203a 0%, var(--bg) 60%);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    display: flex; justify-content: center;
+    padding: 30px 16px calc(30px + env(safe-area-inset-bottom));
+  }
+  .menu { width: 100%; max-width: 440px; }
+  .hero { text-align: center; margin-bottom: 26px; }
+  .logo {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 54px; height: 54px; border-radius: 16px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    color: var(--accent); font-size: 26px; margin-bottom: 14px;
+    box-shadow: 0 10px 30px rgba(34,211,238,.14);
+  }
+  .hero h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; letter-spacing: .5px; }
+  .hero p { margin: 0; color: var(--muted); font-size: 13px; }
+  .mode {
+    display: flex; align-items: center; gap: 14px;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 16px; margin-bottom: 12px;
+    text-decoration: none; color: var(--text);
+    transition: transform .12s, border-color .12s, background .12s;
+  }
+  .mode:active { transform: scale(.985); }
+  .mode:hover { border-color: var(--accent); background: var(--panel-2); }
+  .mode .ico {
+    width: 46px; height: 46px; flex: none; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; background: #0a101d; color: var(--accent);
+    border: 1px solid var(--line);
+  }
+  .mode:nth-of-type(2) .ico { color: #facc15; }
+  .mode:nth-of-type(3) .ico { color: #a78bfa; }
+  .mode h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+  .mode p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .mode .arrow { margin-left: auto; color: var(--muted); font-size: 24px; flex: none; }
+  .foot { text-align: center; color: #5b6b88; font-size: 11px; margin-top: 22px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="menu">
+  <div class="hero">
+    <div class="logo">▦</div>
+    <h1>反向俄罗斯方块</h1>
+    <p>用最少的方块，填满有空隙的区域</p>
+  </div>
+
+  <a class="mode" href="arcade.html">
+    <div class="ico">✧</div>
+    <div>
+      <h2>街机闯关</h2>
+      <p>随机关卡 · 倒计时 · 有限骨牌 · 三星评分</p>
+    </div>
+    <div class="arrow">›</div>
+  </a>
+
+  <a class="mode" href="reverse.html">
+    <div class="ico">✕</div>
+    <div>
+      <h2>反向消除</h2>
+      <p>满屏方块 · 落块挖空 · 重力下落 · 实时加速</p>
+    </div>
+    <div class="arrow">›</div>
+  </a>
+
+  <a class="mode" href="classic.html">
+    <div class="ico">▤</div>
+    <div>
+      <h2>经典解谜</h2>
+      <p>三关 · 最少块数 · 最高难度 · 提示系统</p>
+    </div>
+    <div class="arrow">›</div>
+  </a>
+
+  <p class="foot">手机上用浏览器打开，可“添加到主屏幕”当小游戏玩</p>
+</div>
+</body>
+</html>
